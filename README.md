@@ -1,39 +1,30 @@
 # RLV-GNC_graduate-school-project
 
-재사용 발사체 유도·항법·제어 대학원 수업 프로젝트를 정리하기 위한 비공개 저장소입니다.
+재사용 발사체 유도·항법·제어 대학원 수업의 **Project 4 전용 비공개 저장소**입니다.
+저장소 루트가 Project 4의 작업 루트입니다.
 
-현재는 **프로젝트 구성 초안**입니다. 기존 과제 자료와 실행 코드는 아직 가져오지 않았습니다.
-특히 **Project 2와 Project 3의 기준 팀은 미정**이며, 로컬 폴더에 있는 팀 파일을 자동으로 채택하지 않습니다.
+현재는 **구조 초안 / 자료 미도입** 상태입니다.
+Project 4에 활용할 Project 2·3의 팀과 파일 버전은 아직 결정하지 않았습니다.
+선택 전에는 해당 코드·데이터·보고서를 가져오지 않습니다.
 
-## 구성
+## 현재 구성
 
 ```text
 RLV-GNC_graduate-school-project/
-├── README.md
+├── README.md                 # Project 4 목적과 진행 상태
 ├── .gitignore
-├── docs/
-│   ├── structure.md           # 폴더 역할과 향후 확장안
-│   └── source-selection.md    # 프로젝트별 자료 도입 결정 기록
-└── projects/
-    ├── project-01/README.md
-    ├── project-02/README.md
-    ├── project-03/README.md
-    └── project-04/README.md
+└── docs/
+    ├── structure.md          # Project 4 폴더 확장안
+    └── source-selection.md   # Project 2·3에서 활용할 자료의 선택 기록
 ```
-
-| 프로젝트 | 현재 상태 | 안내 |
-| --- | --- | --- |
-| Project 1 | 자료 정리 공간만 준비 | [README](projects/project-01/README.md) |
-| Project 2 | 기준 팀 미정 · 파일 도입 보류 | [README](projects/project-02/README.md) |
-| Project 3 | 기준 팀 미정 · 파일 도입 보류 | [README](projects/project-03/README.md) |
-| Project 4 | 확장용 공간만 준비 | [README](projects/project-04/README.md) |
 
 ## 다음 단계
 
-1. Project 2와 Project 3에 사용할 팀과 파일 버전을 각각 결정합니다.
-2. [자료 선택 기록](docs/source-selection.md)에 출처와 선택 범위를 기록합니다.
-3. 선택한 자료를 해당 프로젝트에 추가하고 실행 환경과 재현 방법을 작성합니다.
-4. 원본 동작을 확인한 뒤 필요한 수정과 프로젝트 간 연계를 진행합니다.
+1. Project 4 과제 요구사항과 제출물을 정리합니다.
+2. 활용할 Project 2·3의 팀과 파일 버전을 각각 결정합니다.
+3. [자료 선택 기록](docs/source-selection.md)에 출처와 필요한 범위를 기록합니다.
+4. 선택한 자료의 원본 실행을 확인한 뒤 Project 4 구현을 진행합니다.
+5. 실행 환경, 실행 명령, 검증 방법과 결과를 문서화합니다.
 
-코드·의존성·실행 명령·자동화 테스트는 기준 자료가 결정된 뒤 추가합니다.
-자세한 확장안은 [구조 초안](docs/structure.md)을 참고합니다.
+구현 언어·의존성·테스트는 자료가 결정된 뒤 추가합니다.
+폴더 역할과 확장안은 [Project 4 구조 초안](docs/structure.md)을 참고합니다.
