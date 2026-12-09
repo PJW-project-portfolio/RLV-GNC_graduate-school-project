@@ -1,0 +1,30 @@
+# Operating system and editor temporary files
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+*~
+
+# Local configuration and credentials
+.env
+.env.*
+!.env.example
+
+# Python environments and caches (if used later)
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ipynb_checkpoints/
+
+# MATLAB / Simulink generated files (if used later)
+*.asv
+*.slxc
+slprj/
+*_ert_rtw/
+*_grt_rtw/
+
+# Local candidate files and generated run artifacts
+local-only/
+outputs/
