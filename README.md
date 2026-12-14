@@ -1,6 +1,6 @@
 # Project 4 · 착륙 연소 자세 제어
 
-재사용 발사체의 단일축 피치 자세를 고정 이득 PD와 추력에 따라 이득을 조정하는 PD로 추종한다. [4쪽 기술 보고서](reports/report.pdf)에서 모델, 그림 5개와 정량 비교표를 확인할 수 있다.
+재사용 발사체의 단일축 피치 자세를 고정 이득 PD와 추력과 질량에 따라 이득을 조정하는 PD로 추종한다. [4쪽 기술 보고서](reports/report.pdf)에서 모델, 그림 5개와 정량 비교표를 확인할 수 있다.
 
 ## 재현 방법
 
@@ -22,24 +22,25 @@ python -m src.experiment
 xelatex -halt-on-error -output-directory=outputs reports/report.tex
 ```
 
-## Project 3 입력
+## Project 2 Team 3 기체 모델과 Project 3 유도 입력
 
-기본 실험은 Project 3의 3자유도 ZEM/ZEV 추력 이력을 동쪽–수직 평면에 투영해 33.28초 동안 추종한다. 저장된 CSV로 실행할 수 있다. 제어 오차는 병진 운동과 유도기에 되먹임하지 않는다.
+기본 실험은 Project 3의 3자유도 ZEM/ZEV 추력 이력을 동쪽–수직 평면에 투영해 33.28초 동안 추종한다. Project 2 Team 3의 질량별 무게중심과 횡관성, 짐벌 지연(0.05초) 및 각속도 한도(20°/s)를 적용한다. 저장된 CSV로 실행할 수 있다. 제어 오차는 병진 운동과 유도기에 되먹임하지 않는다.
 
-입력을 다시 만들 때만 rocket-guidance 커밋 9abc4a6을 준비하고 아래 경로를 해당 저장소 위치에 맞춘다. 이 명령은 data/zem_zev.csv를 갱신한다.
+입력을 다시 만들 때만 rocket-guidance 커밋 9abc4a6과 Team 3 원본 ZIP을 준비하고 아래 경로를 해당 저장소 위치에 맞춘다. 순서대로 실행해 data/zem_zev.csv와 data/team3.csv를 갱신한다.
 
 ```sh
 python -B -m src.export_p3 "../../Project 3/team-project/rocket-guidance"
+python -B -m src.export_p2 "../../Project 3/P2_Team3Code.zip"
 ```
 
 ## 결과
 
 | 조건 | 고정형 RMS (°) | 가변형 RMS (°) |
 |---|---:|---:|
-| 정상 | 0.0938 | 0.0469 |
-| 짐벌 한도 ±1.5° | 0.2356 | 0.2327 |
-| 관성 30% 증가 | 0.1223 | 0.0623 |
+| 정상 | 0.1977 | 0.1924 |
+| 짐벌 한도 ±1.5° | 0.9823 | 0.9868 |
+| 관성 30% 증가 | 0.2631 | 0.2586 |
 
-가변형은 정상 조건에서 RMS를 50.0% 줄였다. 짐벌 한도를 좁히면 개선 폭은 1.2%이고 최대 절대 오차는 두 제어기 모두 1.254°다.
+가변형은 정상 조건에서 RMS를 2.7% 줄였다. 짐벌 한도를 좁히면 가변형 RMS가 0.46% 높고 최대 절대 오차는 두 제어기 모두 2.935°다.
 
 [구현과 과제 요구사항](docs/structure.md) · [선행 자료 선택 기록](docs/source-selection.md)

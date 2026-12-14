@@ -14,11 +14,11 @@ def export(root):
         return zem_zev(r, v, m, model.R_F, model.V_F, model.T_F - t, model.G,
                        model.T_MIN, model.T_MAX, drag)[0]
 
-    t, r, v, _, thrust = model.fly(command, model.CA_S, history=True)
+    t, r, v, mass, thrust = model.fly(command, model.CA_S, history=True)
     print("Terminal residuals (m, m/s):", np.linalg.norm(r[-1]-model.R_F),
           np.linalg.norm(v[-1]-model.V_F))
-    np.savetxt("data/zem_zev.csv", np.column_stack((t, thrust)), delimiter=",",
-               header="time_s,east_N,north_N,up_N", comments="", fmt="%.10f")
+    np.savetxt("data/zem_zev.csv", np.column_stack((t, thrust, mass)), delimiter=",",
+               header="time_s,east_N,north_N,up_N,mass_kg", comments="", fmt="%.10f")
 
 
 if __name__ == "__main__":

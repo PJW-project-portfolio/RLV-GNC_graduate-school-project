@@ -19,7 +19,7 @@ def chart(name, ylabel, series, steps=False):
     for t, y, label, color, style in series:
         ax.plot(t, y, label=label, color=color, ls=style, lw=1.7,
                 drawstyle="steps-post" if steps else "default")
-    ax.set(xlabel="Time (s)", ylabel=ylabel, xlim=(0, t[-1] if name == "state" else 5))
+    ax.set(xlabel="Time (s)", ylabel=ylabel, xlim=(0, t[-1] if name == "state" else (18 if name in ("actuator", "limited") else 6)))
     ax.spines[["right", "top"]].set_visible(False)
     ax.grid(alpha=.2)
     ax.legend(frameon=False, loc="lower center", bbox_to_anchor=(.5, 1), ncol=3)
@@ -36,7 +36,7 @@ def main():
         errors, states = [], []
         for r, color in zip(runs, COLORS):
             rows.append(dict(case=case.name, controller=r.controller, **r.metrics()))
-            errors.append((r.t, r.error, r.controller, color, "-"))
+            errors.append((r.t, r.error, r.controller, color, "--" if r is runs[1] else "-"))
             states.append((r.t, np.rad2deg(r.theta), r.controller, color, "-"))
         chart(case.name, "Tracking error (deg)", errors)
         if case.name == "nominal":
@@ -46,8 +46,8 @@ def main():
         if case.name == "limited":
             r = runs[1]
             chart("actuator", "Gimbal (deg)", [
-                (r.t, np.rad2deg(np.r_[u, u[-1]]), label, color, "-")
-                for u, label, color in [(r.command, "Scheduled PD request", "#657991"),
+                (r.t, np.rad2deg(u), label, color, "-")
+                for u, label, color in [(np.r_[r.command, r.command[-1]], "Scheduled PD request", "#657991"),
                                        (r.actual, "Applied", COLORS[1])]], steps=True)
     with (OUT / "metrics.csv").open("w", newline="") as f:
         writer = csv.DictWriter(f, fieldnames=rows[0], lineterminator="\n")

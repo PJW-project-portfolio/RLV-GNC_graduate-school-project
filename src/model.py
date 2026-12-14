@@ -4,6 +4,8 @@ from math import radians, sin
 
 import numpy as np
 
+from .servo import advance
+
 
 @dataclass(frozen=True)
 class Case:
@@ -72,15 +74,20 @@ def simulate(case, controller, dt=0.01, guidance=None):
     theta, rate = np.empty_like(t), np.empty_like(t)
     theta[0], rate[0] = target[0], 0.0
     command = np.empty(n)
-    actual = np.empty(n)
+    actual = np.zeros(n + 1)
     design = gain(t[:-1]) if controller == CONTROLLERS[1] else np.full(n, fixed)
     # Freeze thrust at each interval midpoint. Inertia error affects only the plant.
     plant = gain(t[:-1] + dt / 2) / case.inertia_ratio
     for k in range(n):
         feedback = WN**2 * (target[k] - theta[k]) + 2*ZETA*WN * (target_rate[k] - rate[k])
         command[k] = feedback / design[k]
-        actual[k] = min(case.limit, max(-case.limit, command[k]))
-        acc = plant[k] * sin(actual[k])
+        if guidance is None:  # Legacy polynomial regression with ideal actuation
+            mid = min(case.limit, max(-case.limit, command[k]))
+            actual[k+1] = mid
+        else:
+            mid = advance(actual[k], command[k], case.limit, dt/2)
+            actual[k+1] = advance(mid, command[k], case.limit, dt/2)
+        acc = plant[k] * sin(mid)
         theta[k+1] = theta[k] + dt * rate[k] + 0.5 * dt**2 * acc
         rate[k+1] = rate[k] + dt * acc
     return Run(t, target, theta, rate, command, actual, case, controller)

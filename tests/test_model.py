@@ -16,8 +16,8 @@ class TestTracking(unittest.TestCase):
             for method in CONTROLLERS:
                 r = simulate(case, method)
                 m = r.metrics()
-                np.testing.assert_allclose(r.actual, np.clip(r.command, -case.limit, case.limit))
-                self.assertAlmostEqual(m['sat_fraction'], np.mean(abs(r.actual) == case.limit))
+                np.testing.assert_allclose(r.actual[1:], np.clip(r.command, -case.limit, case.limit))
+                self.assertAlmostEqual(m['sat_fraction'], np.mean(abs(r.actual[1:]) == case.limit))
                 self.assertEqual(m['sat_s'] > 0, case.name == 'limited')
                 self.assertLessEqual(m['rms_deg'], m['peak_deg'])
                 self.assertAlmostEqual(m['rms_deg']**2,
@@ -42,7 +42,9 @@ class TestTracking(unittest.TestCase):
         np.testing.assert_allclose(np.diff(g.time), .02)
         self.assertAlmostEqual(np.rad2deg(g.angle[0]), 24.401266, places=5)
         self.assertAlmostEqual(np.rad2deg(g.angle[-1]), -3.829075, places=5)
-        self.assertAlmostEqual(g.authority(g.time).max(), 3.)
+        self.assertAlmostEqual(g.arm[0], 13.1926914329)
+        self.assertAlmostEqual(g.inertia[0], 6488832.6702)
+        np.testing.assert_allclose(g.authority(g.time), g.thrust*g.arm/g.inertia)
         for case in CASES:
             for method in CONTROLLERS:
                 r = simulate(case, method, guidance=g)
@@ -50,5 +52,14 @@ class TestTracking(unittest.TestCase):
                 m = r.metrics()
                 self.assertAlmostEqual(m['sat_s'] / g.duration, m['sat_fraction'])
                 self.assertLessEqual(np.max(abs(r.actual)), case.limit)
+                self.assertLessEqual(np.max(abs(np.diff(r.actual))), np.radians(20)*.01 + 1e-12)
                 fine = simulate(case, method, .005, g).metrics()
                 self.assertLess(abs(m['rms_deg']/fine['rms_deg'] - 1), .01)
+
+    def test_team3_servo(self):
+        from src.servo import advance
+        limit = np.radians(6)
+        self.assertAlmostEqual(np.rad2deg(advance(0, 2*limit, limit, .1)), 2)
+        # After 0.25 s at the rate limit, one time constant leaves 1/e degree.
+        self.assertAlmostEqual(np.rad2deg(advance(0, limit, limit, .30)), 6-1/np.e)
+        self.assertAlmostEqual(np.rad2deg(advance(limit, -limit, limit, .1)), 4)
