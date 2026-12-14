@@ -1,30 +1,35 @@
-# RLV-GNC_graduate-school-project
+# Project 4 · 착륙 연소 자세 제어
 
-재사용 발사체 유도·항법·제어 대학원 수업의 **Project 4 전용 비공개 저장소**입니다.
-저장소 루트가 Project 4의 작업 루트입니다.
+재사용 발사체의 단일축 피치 자세를 고정 이득 PD와 추력에 따라 이득을 조정하는 PD로 추종한다. [4쪽 기술 보고서](reports/report.pdf)에서 모델, 그림 5개와 정량 비교표를 확인할 수 있다.
 
-현재는 **구조 초안 / 자료 미도입** 상태입니다.
-Project 4에 활용할 Project 2·3의 팀과 파일 버전은 아직 결정하지 않았습니다.
-선택 전에는 해당 코드·데이터·보고서를 가져오지 않습니다.
+## 재현 방법
 
-## 현재 구성
+Python 3.12.13과 macOS에서 검증했다. 저장소 루트에서 실행한다.
 
-```text
-RLV-GNC_graduate-school-project/
-├── README.md                 # Project 4 목적과 진행 상태
-├── .gitignore
-└── docs/
-    ├── structure.md          # Project 4 폴더 확장안
-    └── source-selection.md   # Project 2·3에서 활용할 자료의 선택 기록
+```sh
+python3.12 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt
+python -m unittest discover -s tests -v
+python -m src.experiment
 ```
 
-## 다음 단계
+실행하면 outputs/에 그림 5개와 metrics.csv가 생성된다. [저장된 결과](reports/metrics.csv)와 비교할 수 있다. 포화율은 CSV에서 0~1, 보고서에서 %로 표시한다.
 
-1. Project 4 과제 요구사항과 제출물을 정리합니다.
-2. 활용할 Project 2·3의 팀과 파일 버전을 각각 결정합니다.
-3. [자료 선택 기록](docs/source-selection.md)에 출처와 필요한 범위를 기록합니다.
-4. 선택한 자료의 원본 실행을 확인한 뒤 Project 4 구현을 진행합니다.
-5. 실행 환경, 실행 명령, 검증 방법과 결과를 문서화합니다.
+보고서 재생성에는 XeLaTeX, koTeX와 Apple SD Gothic Neo가 필요하다. 다른 환경에서는 reports/report.tex의 한글 글꼴을 변경한다. 실험 후 아래 명령으로 outputs/report.pdf를 생성한다. 본문 수치와 표는 고정되어 있으므로 실험 조건을 바꾸면 갱신해야 한다.
 
-구현 언어·의존성·테스트는 자료가 결정된 뒤 추가합니다.
-폴더 역할과 확장안은 [Project 4 구조 초안](docs/structure.md)을 참고합니다.
+```sh
+xelatex -halt-on-error -output-directory=outputs reports/report.tex
+```
+
+## 결과
+
+| 조건 | 고정형 RMS (°) | 가변형 RMS (°) |
+|---|---:|---:|
+| 정상 | 0.368 | 0.183 |
+| 짐벌 한도 ±1.5° | 4.063 | 3.750 |
+| 관성 30% 증가 | 0.512 | 0.246 |
+
+가변형은 정상 조건에서 RMS를 50.3% 줄였다. 짐벌 한도를 좁히면 가변형은 12초 중 9.22초간 포화되며 종료 시 절대 오차가 고정형보다 크다.
+
+[구현과 과제 요구사항](docs/structure.md) · [선행 자료 선택 기록](docs/source-selection.md)

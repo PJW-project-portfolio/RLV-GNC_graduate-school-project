@@ -1,0 +1,83 @@
+\documentclass[a4paper,12pt]{article}
+\usepackage[margin=23mm,top=24mm,bottom=24mm]{geometry}
+\usepackage{kotex,amsmath,graphicx,booktabs,xcolor,fancyhdr}
+\setmainhangulfont{Apple SD Gothic Neo}
+\definecolor{navy}{HTML}{143D61}
+\pagestyle{fancy}\fancyhf{}\fancyhead[L]{\color{navy}RLV GNC \quad / \quad PROJECT 4}
+\fancyhead[R]{Landing burn \quad 2026}\fancyfoot[C]{\thepage}
+\setlength{\headheight}{15pt}
+\setlength{\parindent}{0pt}\setlength{\parskip}{6pt}
+\linespread{1.15}
+\newcommand{\titleline}[1]{{\color{navy}\LARGE\bfseries #1}\par\medskip}
+\newcommand{\topic}[1]{\par\smallskip{\large\bfseries\color{navy}#1}\par}
+\newcommand{\plotfig}[3]{\par\includegraphics[width=\linewidth]{outputs/#1.png}\par
+{\small\color{navy}\textbf{그림 #2}\quad #3}\par}
+\begin{document}
+\titleline{착륙 연소 중 추력 변화와 자세 추종 성능}
+추력이 줄어들면 같은 짐벌각으로 얻는 각가속도도 작아진다. 이때 제어 이득을 높이면 기체를 수직으로 세우는 과정에서 발생하는 오차를 얼마나 줄일 수 있는가? 이 연구에서는 고정 이득 PD를 기준으로 삼아 추력에 따라 이득을 조정하는 PD를 평가했다.
+
+\topic{기준 자세와 유도 명령}
+과제에서 허용한 사전 정의 궤적을 사용했다. 수직축에서 측정한 피치각을 처음 2초 동안 $12^\circ$로 유지하고 4초 동안 수직으로 전환한 뒤 12초까지 유지한다. 전환 시작과 끝에서 각속도와 각가속도가 모두 0이 되도록 다음 다항식을 택했다.
+\[
+ s=\min(1,\max(0,(t-2)/4)),\qquad
+ \theta_r=12^\circ(1-10s^3+15s^4-6s^5).
+\]
+제어기는 기준각과 그 해석적 미분값을 함께 받는다. 초기 자세와 각속도는 기준값과 같다. 이 궤적은 자세 명령에 대한 응답을 분리해 관찰하기 위한 것으로, 위치나 속도에 관한 착륙 조건은 다루지 않는다.
+
+\topic{단일축 회전 모델}
+추력 $T$, 모멘트 암 $\ell$, 설계 관성모멘트 $I_0$를 하나의 계수 $b$로 묶었다. 양의 짐벌각이 양의 피치 모멘트를 만들도록 부호를 정했다. 실제 관성비는 $\rho=I/I_0$이다.
+\[
+ \dot\theta=q,\quad \dot q=\frac{b(t)}{\rho}\sin\delta,\qquad
+ b(t)=\frac{T(t)\ell}{I_0}=3-1.8\min(t/6,1)\quad [\mathrm{s}^{-2}].
+\]
+$b$는 추력이 감소하는 상황을 모사한 가정값이다. 질량 중심 이동과 공력 모멘트는 생략했다. 짐벌은 요청각을 $\pm\delta_{\max}$에서 잘라 즉시 적용한다. 모든 각도는 내부에서 라디안으로 계산한다.
+
+\topic{제어 법칙과 이득의 선택}
+\[
+ \delta_c=\frac{\omega_n^2(\theta_r-\theta)+2\zeta\omega_n(\dot\theta_r-q)}{\hat b},
+ \qquad \omega_n=3\ \mathrm{rad/s},\quad \zeta=0.8 .
+\]
+고정형은 $\hat b=b(0)$, 가변형은 $\hat b=b(t)$를 쓴다. 작은 각도에서 포화가 없고 $\rho=1$이면 가변형의 오차 방정식은 $\ddot e+2\zeta\omega_n\dot e+\omega_n^2 e=\ddot\theta_r$이다. 추력이 바뀌어도 같은 응답 특성을 유지하면서 기준 가속도에 의한 오차가 남는 구조다. 두 제어기는 초기 이득과 측정 정보를 공유한다.
+\newpage
+\titleline{정상 조건에서의 자세 전환}
+관성비를 1, 짐벌 한도를 $\pm6^\circ$로 두었다. 두 제어기 모두 한도에 도달하지 않아 추력 변화에 따른 이득 조정 효과를 관찰할 수 있다.
+\plotfig{state}{1}{수직축 기준 피치각. 검은 점선은 유도 명령, 파란색은 고정형, 주황색은 가변형이다.}
+\plotfig{nominal}{2}{기준각에서 실제각을 뺀 오차. 양수이면 기체가 기준보다 수직 방향으로 더 회전했다.}
+\topic{감속 구간에서 커지는 차이}
+전환 초반에는 실제각이 명령보다 늦게 줄어 오차가 음수가 된다. 후반에는 회전을 멈추기 위해 반대 방향의 모멘트가 필요하다. 이때 고정형은 낮아진 추력 때문에 감속이 늦어지며 최대 절대 오차가 $1.024^\circ$에 이른다.
+
+6초 이후 고정형의 선형화된 고유진동수는 $3\sqrt{1.2/3}\simeq1.90$ rad/s로 낮아진다. 가변형은 이득을 초기의 2.5배까지 높여 이를 보상한다. 그 결과 최대 절대 오차는 $0.441^\circ$로 줄고, 전 구간 RMS 오차는 약 50.3\% 감소했다. 실제 최대 짐벌각도 $3.76^\circ$에서 $3.52^\circ$로 감소했다.
+\newpage
+\titleline{짐벌각 제한이 만드는 추종 한계}
+두 번째 실험에서는 짐벌 한도만 $\pm1.5^\circ$로 줄였다. 그림 3에서 요청값은 제어기가 계산한 포화 전 신호이며, 실제 기체의 회전에는 주황색 신호만 작용한다.
+\plotfig{actuator}{3}{가변형의 요청각과 적용각. 최대 요청각의 절댓값은 약 $57^\circ$이고 실제 입력은 $1.5^\circ$ 이내다.}
+\plotfig{limited}{4}{짐벌각 제한 시 추종 오차. 6초에 전환 명령이 끝나도 두 응답 모두 큰 오차가 남는다.}
+\topic{이득 증가로 해결되지 않는 구간}
+6초 이후 가능한 각가속도의 크기는 최대 $1.2\sin(1.5^\circ)\simeq0.0314$ rad/s$^2$이다. 가변형이 더 큰 요청을 내도 포화 중에는 추가 모멘트를 얻을 수 없다. 고정형과 가변형은 각각 8.90초와 9.22초 동안 포화됐다.
+
+가변형의 RMS 개선 폭은 7.7\%로 작아졌다. 특히 12초 시점의 절대 오차는 고정형 $2.00^\circ$, 가변형 $2.20^\circ$로 순위가 역전됐다. 종료 자세가 중요하다면 전환 시간을 늘려 요구 각가속도를 낮추는 방안을 추가로 검증할 필요가 있다.
+\newpage
+\titleline{관성 오차에 대한 민감도와 종합 평가}
+세 번째 실험은 짐벌 한도를 $\pm6^\circ$로 복원하고 실제 관성만 설계값보다 30\% 높였다. 두 제어기에 이 오차를 알려주지 않았다. 같은 짐벌각에서 각가속도는 정상 조건의 약 77\%로 줄어든다.
+\plotfig{uncertain}{5}{관성비 1.3에서의 오차. 두 제어기 모두 정상 조건보다 최대 오차가 증가했다.}
+\topic{표 1\quad 세 실험의 정량 비교}
+{\small
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}llrrrrr@{}}
+\toprule
+조건 & PD 이득 & RMS ($^\circ$) & 최대 $|e|$ ($^\circ$) & 최대 $|\delta|$ ($^\circ$) & 포화 (s) & 포화율 (\%)\\
+\midrule
+정상 & 고정 & 0.368 & 1.024 & 3.757 & 0 & 0\\
+ & 가변 & 0.183 & 0.441 & 3.519 & 0 & 0\\
+제한 & 고정 & 4.063 & 7.840 & 1.500 & 8.90 & 74.17\\
+ & 가변 & 3.750 & 7.343 & 1.500 & 9.22 & 76.83\\
+관성 증가 & 고정 & 0.512 & 1.406 & 5.149 & 0 & 0\\
+ & 가변 & 0.246 & 0.598 & 4.802 & 0 & 0\\
+\bottomrule
+\end{tabular*}}
+\par RMS는 12초 동안 $e^2$을 사다리꼴 적분한 뒤 시간으로 나누고 제곱근을 취했다. 포화율은 요청각의 절댓값이 한도 이상인 시간의 비율이다. 매 0.01초마다 명령을 갱신하고 구간 중앙의 추력을 적용했다. 간격을 절반으로 줄였을 때 여섯 경우 모두 RMS 변화가 1\% 미만이었다.
+
+\topic{결론과 적용 범위}
+관성 증가 시 가변형의 RMS는 정상 조건보다 34.5\% 증가했으나 같은 조건의 고정형보다 52.0\% 낮았다. 예정된 추력 감소를 보상하는 데는 가변형이 효과적이지만, 알 수 없는 관성 변화까지 제거하지는 못한다. 한 가지 관성 편차만 평가했으므로 다른 편차에 대한 안정성을 보장할 수 없다.
+
+이 결과는 이상적인 상태 측정과 즉시 반응하는 짐벌을 가정한다. 실제 적용 전에는 짐벌 속도 제한과 센서 잡음의 영향을 확인해야 한다. 기준 궤적, 동역학, 제어기와 평가 코드는 이번 과제를 위해 새로 작성했다.
+\end{document}
