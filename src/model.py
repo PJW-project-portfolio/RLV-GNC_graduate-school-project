@@ -51,27 +51,31 @@ class Run:
         e = self.error
         saturated = np.abs(self.command) >= self.case.limit
         seconds = np.diff(self.t) @ saturated
-        return dict(rms_deg=np.sqrt(np.trapezoid(e**2, self.t) / DURATION),
+        return dict(rms_deg=np.sqrt(np.trapezoid(e**2, self.t) / self.t[-1]),
                     peak_deg=np.max(np.abs(e)),
                     actuator_deg=np.rad2deg(np.max(np.abs(self.actual))),
-                    sat_s=seconds, sat_fraction=seconds / DURATION)
+                    sat_s=seconds, sat_fraction=seconds / self.t[-1])
 
 
-def simulate(case, controller, dt=0.01):
+def simulate(case, controller, dt=0.01, guidance=None):
+    duration = DURATION if guidance is None else guidance.duration
+    ref = reference if guidance is None else guidance.reference
+    gain = authority if guidance is None else guidance.authority
+    fixed = authority(0) if guidance is None else guidance.design
     if controller not in CONTROLLERS or dt <= 0 or case.inertia_ratio <= 0 or case.limit <= 0:
         raise ValueError("Invalid experiment settings")
-    n = round(DURATION / dt)
-    if abs(n * dt - DURATION) > 1e-10:
+    n = round(duration / dt)
+    if abs(n * dt - duration) > 1e-10:
         raise ValueError("Use a step that divides the burn duration")
-    t = np.linspace(0, DURATION, n + 1)
-    target, target_rate = reference(t)
+    t = np.linspace(0, duration, n + 1)
+    target, target_rate = ref(t)
     theta, rate = np.empty_like(t), np.empty_like(t)
-    theta[0], rate[0] = target[0], target_rate[0]
+    theta[0], rate[0] = target[0], 0.0
     command = np.empty(n)
     actual = np.empty(n)
-    design = authority(t[:-1]) if controller == CONTROLLERS[1] else np.full(n, authority(0))
+    design = gain(t[:-1]) if controller == CONTROLLERS[1] else np.full(n, fixed)
     # Freeze thrust at each interval midpoint. Inertia error affects only the plant.
-    plant = authority(t[:-1] + dt / 2) / case.inertia_ratio
+    plant = gain(t[:-1] + dt / 2) / case.inertia_ratio
     for k in range(n):
         feedback = WN**2 * (target[k] - theta[k]) + 2*ZETA*WN * (target_rate[k] - rate[k])
         command[k] = feedback / design[k]

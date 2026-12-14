@@ -7,6 +7,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
 
+from .guidance import Guidance
 from .model import CASES, CONTROLLERS, simulate
 
 OUT = Path("outputs")
@@ -18,7 +19,7 @@ def chart(name, ylabel, series, steps=False):
     for t, y, label, color, style in series:
         ax.plot(t, y, label=label, color=color, ls=style, lw=1.7,
                 drawstyle="steps-post" if steps else "default")
-    ax.set(xlabel="Time (s)", ylabel=ylabel, xlim=(0, 12))
+    ax.set(xlabel="Time (s)", ylabel=ylabel, xlim=(0, t[-1] if name == "state" else 5))
     ax.spines[["right", "top"]].set_visible(False)
     ax.grid(alpha=.2)
     ax.legend(frameon=False, loc="lower center", bbox_to_anchor=(.5, 1), ncol=3)
@@ -28,9 +29,10 @@ def chart(name, ylabel, series, steps=False):
 
 def main():
     OUT.mkdir(exist_ok=True)
+    guidance = Guidance()
     rows = []
     for case in CASES:
-        runs = [simulate(case, method) for method in CONTROLLERS]
+        runs = [simulate(case, method, guidance=guidance) for method in CONTROLLERS]
         errors, states = [], []
         for r, color in zip(runs, COLORS):
             rows.append(dict(case=case.name, controller=r.controller, **r.metrics()))

@@ -4,11 +4,11 @@
 
 | 범위 | 구현 위치와 확인 방법 |
 |---|---|
-| 3~5쪽 착륙 연소, 제어기, 기준 궤적 | src/model.py의 reference, authority, simulate. 사전 정의한 각도와 각속도를 두 PD에 동일하게 전달한다. |
+| 3~5쪽 착륙 연소, 제어기, 기준 궤적 | src/model.py의 reference, authority, simulate. src/guidance.py에서 변환한 Project 3 각도와 각속도를 두 PD에 동일하게 전달한다. |
 | 6쪽 세 실험 | CASES에서 정상 조건 대비 짐벌 한도와 관성비를 각각 독립적으로 변경한다. |
 | 7~8쪽 지표 | Run.metrics에서 시간 적분 RMS, 최대 절대 오차, 최대 실제 입력, 포화 시간과 비율을 계산한다. |
 | 8쪽 그림 1~5 | src/experiment.py가 순서대로 보고서에 쓰이는 state, nominal, actuator, limited, uncertain PNG를 만든다. |
 | 9~10쪽 기술 논의와 제출물 | reports/report.pdf와 TeX 원본, reports/metrics.csv, src 및 requirements.txt |
 | 검증 | tests/test_model.py에서 기준 경계값, 입력 제한, 지표, 간격 수렴성, 정상 조건 비교를 확인한다. |
 
-상태는 1201개 시점, 입력은 1200개 구간에 기록한다. 각 구간에서 일정한 각가속도로 각도와 각속도를 갱신한다. 입력 그림의 마지막 점은 마지막 구간 값을 연장한 것이다.
+상태는 3329개 시점, 입력은 3328개 구간에 기록한다. 각 구간에서 일정한 각가속도로 각도와 각속도를 갱신한다. 입력 그림의 마지막 점은 마지막 구간 값을 연장한 것이다.

@@ -34,3 +34,21 @@ class TestTracking(unittest.TestCase):
         fixed, scheduled = [simulate(CASES[0], c) for c in CONTROLLERS]
         self.assertLess(scheduled.metrics()['rms_deg'], fixed.metrics()['rms_deg'])
         self.assertLess(abs(scheduled.error[-1]), .001)
+
+    def test_project3_history(self):
+        from src.guidance import Guidance
+        g = Guidance()
+        self.assertAlmostEqual(g.duration, 33.28)
+        np.testing.assert_allclose(np.diff(g.time), .02)
+        self.assertAlmostEqual(np.rad2deg(g.angle[0]), 24.401266, places=5)
+        self.assertAlmostEqual(np.rad2deg(g.angle[-1]), -3.829075, places=5)
+        self.assertAlmostEqual(g.authority(g.time).max(), 3.)
+        for case in CASES:
+            for method in CONTROLLERS:
+                r = simulate(case, method, guidance=g)
+                np.testing.assert_allclose(r.target[::2], g.angle, atol=1e-12)
+                m = r.metrics()
+                self.assertAlmostEqual(m['sat_s'] / g.duration, m['sat_fraction'])
+                self.assertLessEqual(np.max(abs(r.actual)), case.limit)
+                fine = simulate(case, method, .005, g).metrics()
+                self.assertLess(abs(m['rms_deg']/fine['rms_deg'] - 1), .01)
