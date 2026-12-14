@@ -16,7 +16,7 @@ python -m src.experiment
 
 실행하면 outputs/에 그림 5개와 metrics.csv가 생성된다. [저장된 결과](reports/metrics.csv)와 비교할 수 있다. 포화율은 CSV에서 0~1, 보고서에서 %로 표시한다.
 
-보고서 재생성에는 XeLaTeX, koTeX와 UnBatang 글꼴(TeX Live의 unfonts-core)이 필요하다. 목차와 그림 참조를 반영하기 위해 실험 후 XeLaTeX을 두 번 실행하여 outputs/report.pdf를 생성한다. 본문 수치와 표는 고정되어 있으므로 실험 조건을 바꾸면 갱신해야 한다.
+보고서 재생성에는 XeLaTeX이 필요하다. 목차와 그림 참조를 반영하기 위해 실험 후 XeLaTeX을 두 번 실행하여 outputs/report.pdf를 생성한다. 본문 수치와 표는 고정되어 있으므로 실험 조건을 바꾸면 갱신해야 한다.
 
 ```sh
 xelatex -halt-on-error -output-directory=outputs reports/report.tex
