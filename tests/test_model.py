@@ -2,7 +2,7 @@ import unittest
 
 import numpy as np
 
-from src.model import CASES, CONTROLLERS, reference, simulate
+from src.model import CASES, CONTROLLERS, PD_CONTROLLERS, reference, simulate
 
 
 class TestTracking(unittest.TestCase):
@@ -27,11 +27,11 @@ class TestTracking(unittest.TestCase):
     def test_step_refinement(self):
         for case in CASES:
             for method in CONTROLLERS:
-                coarse, fine = [simulate(case, method, dt).metrics() for dt in (.01, .005)]
+                coarse, fine = [simulate(case, method, dt, control_dt=None if method in PD_CONTROLLERS else .01).metrics() for dt in (.01, .005)]
                 self.assertLess(abs(coarse['rms_deg']/fine['rms_deg'] - 1), .01)
 
     def test_nominal_comparison(self):
-        fixed, scheduled = [simulate(CASES[0], c) for c in CONTROLLERS]
+        fixed, scheduled = [simulate(CASES[0], c) for c in PD_CONTROLLERS]
         self.assertLess(scheduled.metrics()['rms_deg'], fixed.metrics()['rms_deg'])
         self.assertLess(abs(scheduled.error[-1]), .001)
 
@@ -53,7 +53,13 @@ class TestTracking(unittest.TestCase):
                 self.assertAlmostEqual(m['sat_s'] / g.duration, m['sat_fraction'])
                 self.assertLessEqual(np.max(abs(r.actual)), case.limit)
                 self.assertLessEqual(np.max(abs(np.diff(r.actual))), np.radians(20)*.01 + 1e-12)
-                fine = simulate(case, method, .005, g).metrics()
+                # Hold rate-constrained commands for the same period when
+                # refining integration. Faster updates change peak/mean speed.
+                period = .01 if method == "MPC" else .005
+                if method == "MPC":
+                    from src.servo import RATE, TAU
+                    self.assertLessEqual(max(abs(r.command-r.actual[:-1])), RATE*TAU + 1e-12)
+                fine = simulate(case, method, .005, g, control_dt=period).metrics()
                 self.assertLess(abs(m['rms_deg']/fine['rms_deg'] - 1), .01)
 
     def test_team3_servo(self):

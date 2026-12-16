@@ -4,6 +4,7 @@ from math import radians, sin
 
 import numpy as np
 
+from .optimal import AngleMPC, LQR, MPC
 from .servo import advance
 
 
@@ -16,7 +17,8 @@ class Case:
 
 CASES = (Case("nominal"), Case("limited", limit=radians(1.5)),
          Case("uncertain", inertia_ratio=1.3))
-CONTROLLERS = ("Fixed PD", "Scheduled PD")
+PD_CONTROLLERS = ("Fixed PD", "Scheduled PD")
+CONTROLLERS = PD_CONTROLLERS + ("LQR", "MPC angle", "MPC")
 DURATION = 12
 WN, ZETA = 3.0, 0.8
 
@@ -51,7 +53,7 @@ class Run:
 
     def metrics(self):
         e = self.error
-        saturated = np.abs(self.command) >= self.case.limit
+        saturated = np.abs(self.command) >= self.case.limit - 1e-9
         seconds = np.diff(self.t) @ saturated
         return dict(rms_deg=np.sqrt(np.trapezoid(e**2, self.t) / self.t[-1]),
                     peak_deg=np.max(np.abs(e)),
@@ -59,13 +61,17 @@ class Run:
                     sat_s=seconds, sat_fraction=seconds / self.t[-1])
 
 
-def simulate(case, controller, dt=0.01, guidance=None):
+def simulate(case, controller, dt=0.01, guidance=None, *, control_dt=None):
     duration = DURATION if guidance is None else guidance.duration
     ref = reference if guidance is None else guidance.reference
     gain = authority if guidance is None else guidance.authority
     fixed = authority(0) if guidance is None else guidance.design
     if controller not in CONTROLLERS or dt <= 0 or case.inertia_ratio <= 0 or case.limit <= 0:
         raise ValueError("Invalid experiment settings")
+    control_dt = dt if control_dt is None else control_dt
+    stride = round(control_dt / dt)
+    if stride < 1 or abs(stride * dt - control_dt) > 1e-10:
+        raise ValueError("Control period must be a positive multiple of dt")
     n = round(duration / dt)
     if abs(n * dt - duration) > 1e-10:
         raise ValueError("Use a step that divides the burn duration")
@@ -75,12 +81,23 @@ def simulate(case, controller, dt=0.01, guidance=None):
     theta[0], rate[0] = target[0], 0.0
     command = np.empty(n)
     actual = np.zeros(n + 1)
-    design = gain(t[:-1]) if controller == CONTROLLERS[1] else np.full(n, fixed)
+    regulator = None
+    if controller == "LQR":
+        regulator = LQR(fixed, control_dt, guidance is not None)
+    elif controller in ("MPC angle", "MPC"):
+        cls = MPC if controller == "MPC" else AngleMPC
+        regulator = cls(fixed, control_dt, case.limit, guidance is not None)
+    design = gain(t[:-1]) if controller == "Scheduled PD" else np.full(n, fixed)
     # Freeze thrust at each interval midpoint. Inertia error affects only the plant.
     plant = gain(t[:-1] + dt / 2) / case.inertia_ratio
     for k in range(n):
-        feedback = WN**2 * (target[k] - theta[k]) + 2*ZETA*WN * (target_rate[k] - rate[k])
-        command[k] = feedback / design[k]
+        e, de = theta[k] - target[k], rate[k] - target_rate[k]
+        if k % stride:
+            command[k] = command[k-1]
+        elif regulator is None:
+            command[k] = -(WN**2 * e + 2*ZETA*WN * de) / design[k]
+        else:
+            command[k] = regulator.command(np.array([e, de, actual[k]]))
         if guidance is None:  # Legacy polynomial regression with ideal actuation
             mid = min(case.limit, max(-case.limit, command[k]))
             actual[k+1] = mid

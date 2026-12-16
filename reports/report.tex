@@ -1,150 +1,159 @@
 \documentclass[11pt,a4paper]{article}
+
 \usepackage[margin=2.5cm]{geometry}
-\usepackage{amsmath,amssymb,graphicx,booktabs,array}
-\usepackage[hidelinks]{hyperref}
-\setlength{\emergencystretch}{3em}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{siunitx}
+\usepackage{hyperref}
+
+\graphicspath{{outputs/paper/}}
+\setlength{\emergencystretch}{3em}   % long code names: stretch the line instead of overfull boxes
 
 \title{Project 4: Development of Control Algorithms\\
   \large Guidance, Navigation, and Control System for Reusable Launch Vehicles (M2795.007800)}
 \author{Jiwon Park}
-\date{December 14, 2026}
+\date{December 16, 2026}
 
+\usepackage{capt-of}
+\newcommand{\degc}{^{\circ}}
+\newcommand{\plot}[2]{%
+  \par\addvspace{6pt}\noindent
+  \begin{minipage}{\linewidth}
+    \centering
+    \setlength{\abovecaptionskip}{-2pt}%
+    \includegraphics[width=.83\linewidth]{#1.pdf}%
+    \captionof{figure}{#2}%
+  \end{minipage}\par\addvspace{16pt}%
+}
+\makeatletter\newcommand{\tablebody}{\@@input outputs/paper/table.tex }\makeatother
 \begin{document}
+
+\pagenumbering{roman}
 \maketitle
-\setcounter{tocdepth}{1}
+\thispagestyle{empty}
+\begin{abstract}
+This study compares a discrete linear quadratic regulator (LQR) with fixed-gain proportional--derivative control for pitch tracking during a reusable launch vehicle's landing burn. Both controllers follow the same 33.28~s guidance history with a rate-limited gimbal. At the selected gains, LQR reduces root-mean-square pitch error by 0.84\% under nominal conditions, 5.50\% with restricted travel and 1.47\% with 30\% higher inertia. Peak errors remain unchanged. The largest benefit occurs during recovery from saturation. A damping-ratio sweep reverses the ranking under restricted travel.
+\end{abstract}
+\setcounter{tocdepth}{2}   % include subsections
 \tableofcontents
-
-\section{Attitude Tracking During the Landing Burn}
-\subsection{Control objective}
-The controller must orient the booster along the thrust direction commanded by the Project 3 guidance law. As thrust and mass change during the burn, the same gimbal deflection produces different pitch accelerations. This study compares a fixed-gain proportional--derivative (PD) controller with a PD controller that schedules its gains using the thrust and mass histories. Both use the vehicle and actuator models from Project 2, Team 3.
-
-\subsection{Scope of the feedback loop}
-The controller uses pitch angle $\theta$ and pitch rate $q$ in the east--up plane to command the engine gimbal. The resulting moment changes the attitude and rate fed back at the next control update. Both controllers track the same recorded guidance history. The guidance law receives no feedback from the attitude loop.
-
-\subsection{Reference from Project 3}
-The Project 3 three-degree-of-freedom simulation with drag supplied east, north and up thrust components every 0.02~s for 33.28~s. The zero-effort miss and zero-effort velocity (ZEM/ZEV) guidance law sets the thrust vector. Taking eastward tilt as positive gives the body-axis reference and thrust magnitude
-\begin{equation}
- \theta_r=\operatorname{atan2}(T_E,T_U),\qquad
- T=\sqrt{T_E^2+T_N^2+T_U^2}.
-\end{equation}
-Linear interpolation gives the reference angle between samples. The slope of each segment gives the reference rate. The booster starts at the commanded angle with zero pitch rate.
-
 \clearpage
-\section{Vehicle and Gimbal Models from Project 2}
-Positive gimbal deflection $\delta$ produces a positive pitch moment. Let $\ell$ denote the moment arm, $I_0$ the nominal transverse inertia and $\rho=I/I_0$ the ratio of actual to nominal inertia. Neglecting aerodynamic moments gives
-\begin{equation}
- \dot\theta=q,\quad \dot q=\frac{b(t)}{\rho}\sin\delta,\qquad
- b(t)=\frac{T(t)\ell(m)}{I_0(m)}\quad [\mathrm{s}^{-2}].
-\end{equation}
-Team 3's center-of-mass and equivalent-cylinder models use the Project 3 mass history. As mass falls from 34.07 to 29.79~t, the moment arm decreases from 13.19 to 13.10~m and transverse inertia from $6.49\times10^6$ to $5.67\times10^6$~kg\,m$^2$.
+\pagenumbering{arabic}
 
-The pitch servo follows Eq.~(5) in Section~4.4 of Team 3's report. With $\operatorname{sat}_a(x)$ denoting clipping to $[-a,a]$, the command $\delta_c$ drives the gimbal according to
-\begin{equation}
- \dot\delta=\operatorname{sat}_{\dot\delta_{\max}}\!
- \left(\frac{\operatorname{sat}_{\delta_{\max}}(\delta_c)-\delta}{\tau}\right),
- \qquad \tau=0.05~\mathrm{s},\quad \dot\delta_{\max}=20^\circ/\mathrm{s}.
-\end{equation}
-The gimbal starts at zero deflection. Its nominal travel limit is $\pm6^\circ$.
-\section{Fixed-Gain and Gain-Scheduled PD Design}
-\subsection{Feedback law}
-The guidance history provides both angle and rate references. The proportional term corrects the attitude error, while the derivative term adjusts the pitch rate toward the reference rate. Both controllers use the same feedback signals:
-\begin{equation}
- e=\theta_r-\theta,\qquad \dot e=\dot\theta_r-q,\qquad
- \delta_c=K_p e+K_d\dot e .
-\end{equation}
+\section{Introduction}
+A reusable booster must track a changing pitch reference as thrust, inertia and gimbal authority vary. Canham et al.~\cite{canham} tuned proportional--derivative (PD) gains by flight phase for first-stage recovery. Zhang et al.~\cite{zhang} used phase-specific PD gains as an attitude-control benchmark for a vertical-landing launcher. Tariq et al.~\cite{tariq} scheduled linear quadratic regulator (LQR) gains for the landing burn.
 
-\subsection{Gain selection}
-For design purposes, assume $\rho=1$, $\sin\delta\simeq\delta$ and $\delta\simeq\delta_c$. The tracking error then satisfies
+Here each controller uses one gain set throughout the burn. This isolates the effect of adding servo feedback and weighting errors against command size without online gain updates. We compare full-burn root-mean-square (RMS) pitch error, peak error and actuator use. The parameter values are study choices. The cited work provides design precedents.
+\section{Methods}
+\subsection{Guidance reference and initial conditions}
+The Project 3 zero-effort miss and zero-effort velocity (ZEM/ZEV) guidance law~\cite{p3code} produced a three-axis thrust history at 0.02~s intervals for 33.28~s. With eastward tilt from vertical positive, the east--up projection defines the reference pitch. All three components contribute to thrust magnitude.
 \begin{equation}
- \ddot e+b(t)K_d\dot e+b(t)K_p e=\ddot\theta_r .
+\theta_r=\operatorname{atan2}(T_E,T_U),\qquad T=\sqrt{T_E^2+T_N^2+T_U^2}.
 \end{equation}
-Matching the coefficients to $s^2+2\zeta\omega_n s+\omega_n^2$ with a common natural frequency $\omega_n=3$~rad/s and damping ratio $\zeta=0.8$ gives
+Linear interpolation supplies the reference angle and each segment's slope supplies the reference rate $q_r$. All runs start at $\theta_r(0)=24.40\degc$ with zero pitch rate and zero gimbal deflection. The recorded reference ends at $-3.83\degc$. Attitude errors do not feed back into the recorded guidance or translation.
+\subsection{Pitch dynamics and actuator model}
+The Project 2 mass-property routines~\cite{p2code} give the moment arm $\ell$ and nominal transverse inertia $I_0$ along the burn. Mass falls from 34.07 to 29.79~t. With $q$ the pitch rate, $\delta$ the realized gimbal angle and $\rho=I/I_0$, the single-axis model neglects aerodynamic moments and uses
 \begin{equation}
- K_p=\frac{\omega_n^2}{\hat b},\qquad
- K_d=\frac{2\zeta\omega_n}{\hat b}.
+\dot\theta=q,\qquad \dot q=\frac{b(t)}{\rho}\sin\delta,\qquad
+b(t)=\frac{T(t)\ell(t)}{I_0(t)}.
 \end{equation}
-
-\textbf{Fixed-gain PD.} The baseline uses $\hat b=\max_t b(t)\simeq1.333$~s$^{-2}$, giving $K_p=6.75$ and $K_d=3.60$~s throughout the burn. This controller requires no thrust or mass updates.
-
-\textbf{Gain-scheduled PD.} Setting $\hat b=b(t)$ at each update keeps $bK_p$ and $bK_d$ constant in the linear model. At ignition, $b=0.540$~s$^{-2}$ gives $K_p\simeq16.66$ and $K_d\simeq8.89$~s. The design assumes an instantaneous servo response. The simulations retain the servo lag and limits and measure time in saturation.
-
+Let $\operatorname{sat}_a$ clip its argument to $[-a,a]$. The Team 3 servo~\cite{p2report,p2code} first limits the requested gimbal angle $u$, then limits the rate of its first-order response.
+\begin{equation}
+\dot\delta=\operatorname{sat}_{20\degc/\mathrm{s}}\!
+\left(\frac{\operatorname{sat}_{\delta_{\max}}(u)-\delta}{\tau}\right),
+\qquad \tau=0.05~\mathrm{s},\quad \delta_{\max}=6\degc\ \text{nominally}.
+\end{equation}
+\subsection{Fixed-gain PD baseline}
+PD supplies restoring torque and rate damping with two fixed gains. Following the rigid-body gain matching of Orr and Russell~\cite{orr}, we omit aerodynamic moments and assume ideal actuation for design. With $e=\theta_r-\theta$, matching $s^2+2\zeta\omega_n s+\omega_n^2$ gives
+\begin{equation}
+u=K_pe+K_d\dot e,\qquad K_p=\frac{\omega_n^2}{b_*}=6.75,\qquad
+K_d=\frac{2\zeta\omega_n}{b_*}=3.60~\mathrm{s}.
+\end{equation}
+Both designs use the same reference point $b_*=\max_t b(t)=1.3333~\mathrm{s}^{-2}$. This gives the smallest PD gains among the observed design points for the specified poles. In the ideal frozen model, both $\omega_n$ and $\zeta$ scale by $\sqrt{b(t)/b_*}$ at nominal inertia. At ignition they fall from 3~rad/s and 0.8 to 1.91~rad/s and 0.51. The simulated servo retains its lag and limits.
 \clearpage
-\section{Implementation and Simulation}
-\subsection{Numerical method and test conditions}
-The simulation evaluates $b(t)$ at each guidance sample using Team 3's mass properties and interpolates linearly between samples. It holds each command for 0.01~s, solving the rate-limited and first-order portions of the servo response separately. Midpoint values of $b$ and $\delta$ determine the angular acceleration used to update pitch and pitch rate.
+\subsection{Linear quadratic regulator design}
+The LQR penalizes pitch error, rate error and command size separately. Gimbal feedback accounts for servo lag. A constant gain computed offline requires one dot product per update. For locally constant reference rate and small angles in radians,
+\begin{equation}
+x=[\theta-\theta_r,\ q-q_r,\ \delta]^T,\quad
+\dot x=\begin{bmatrix}0&1&0\\0&0&b_*\\0&0&-1/\tau\end{bmatrix}x
++\begin{bmatrix}0\\0\\1/\tau\end{bmatrix}u.
+\end{equation}
+For a held command over $h=0.01$~s, let $a=\exp[-h/(2\tau)]$. The midpoint gimbal angle is $\delta_m=a\delta_k+(1-a)u_k$. The discrete model advances the first two states using constant acceleration $b_*\delta_m$ and sets $\delta_{k+1}=a^2\delta_k+(1-a^2)u_k$.
 
-All runs share the initial state, guidance history and controller design parameters. The second test changes only the gimbal travel limit. The third changes only the actual inertia.
+Writing this update as $x_{k+1}=Ax_k+Bu_k$, the controller minimizes the infinite-horizon cost below for the linear model without saturation. The discrete Riccati iteration starts from $P_0=Q$ and updates the gain and cost matrix offline:
+\begin{equation}
+\begin{aligned}
+ K_j&=(R+B^TP_jB)^{-1}B^TP_jA,\\
+ P_{j+1}&=Q+A^TP_j(A-BK_j).
+\end{aligned}
+\end{equation}
+Iteration stops when the largest absolute entry of $P_{j+1}-P_j$ falls below $10^{-11}$. The chosen weights and resulting fixed gain are
+\begin{equation}
+J=\sum_{k=0}^{\infty}(x_k^TQx_k+Ru_k^2),\qquad
+Q=\operatorname{diag}(100,16,0),\quad R=1,
+\end{equation}
+\begin{equation}
+u_k=-Kx_k,\qquad K=[9.6637,\ 5.8566,\ 0.3355].
+\end{equation}
+\subsection{Selection of state and input weights}
+Tariq et al.~\cite{tariq} use inverse-square state and input scales. The same interpretation clarifies our fixed weights. Taking $6\degc$ as one command scale, $0.6\degc$ of pitch error or $1.5\degc$/s of rate error carries the same stage cost. These equivalent scales describe the chosen ratios, not certified error limits. Scaling the entire cost leaves $K$ unchanged, so $R=1$ sets the normalization. With $Q_{33}=0$, the servo state affects prediction and feedback without an additional deflection penalty.
+\subsection{Simulation protocol and evaluation metrics}
+At 100~Hz, the simulator integrates both phases of the servo response and uses midpoint values of $b$ and $\delta$ to update pitch and rate. Starting from $\rho=1$ and $\pm6\degc$ travel, separate tests reduce travel to $\pm1.5\degc$ or raise $\rho$ to 1.3 without retuning.
+\par RMS is $\sqrt{t_f^{-1}\int_0^{t_f} e^2\,dt}$ by trapezoidal integration. Saturation time sums the durations of intervals with $|u|\geq\delta_{\max}$, and its percentage uses the full burn duration $t_f=33.28$~s.\par
+\subsection{Implementation and numerical verification}
+The simulator reads thrust and mass histories from Project 3~\cite{p3code}. It evaluates the Project 2 moment arm and inertia at the recorded masses~\cite{p2code}. Project 4 implements the pitch reference conversion, the single-axis servo, both feedback laws and the performance metrics. Run \texttt{python -m src.paper} to regenerate the figures, comparison table and weight study.
 
-\subsection{Nominal tracking}
-With $\rho=1$ and a $\pm6^\circ$ limit, the booster tracks a reference that moves from $24.40^\circ$ to $-3.83^\circ$. Figures~\ref{fig:nominal} and~\ref{fig:uncertain} show the first 6~s, and Figures~\ref{fig:actuator} and~\ref{fig:limited} show the first 18~s.
-\begin{figure}[!htbp]
-  \centering
-  \includegraphics[width=0.88\textwidth]{outputs/state.png}
-  \caption{Pitch from vertical over the full burn. The dashed line shows the reference.}
-  \label{fig:state}
-\end{figure}
-\begin{figure}[!htbp]
-  \centering
-  \includegraphics[width=0.88\textwidth]{outputs/nominal.png}
-  \caption{Nominal tracking error. Negative values indicate excess eastward tilt.}
-  \label{fig:nominal}
-\end{figure}
-\paragraph{Ignition transient.}
-The initial reference rate is $-2.38^\circ$/s while the booster starts at rest in pitch. Ignition thrust is 265.68~kN, or 46\% of peak thrust. The scheduled gains start at 2.47 times the fixed gains.
-
-Both commands exceed the travel limit at ignition and the servo reaches its rate limit. Both controllers reach a peak absolute error of $1.156^\circ$ at 0.84~s. Scheduling reduces the full-burn root-mean-square (RMS) error by 2.7\%, from $0.1977^\circ$ to $0.1924^\circ$. Both final absolute errors are approximately $0.019^\circ$.
+To isolate integration error, the control period was held at 0.01~s while the integration step was halved to 0.005~s. The largest relative RMS change across the six runs was 0.0093\%, for fixed PD with limited travel.
 \clearpage
-\section{Tracking Under a Gimbal Travel Limit}
-The second test reduces gimbal travel to $\pm1.5^\circ$. Figure~\ref{fig:actuator} compares the command before saturation with the actual gimbal deflection. The pitch moment depends on the actual deflection, thrust and moment arm.
-\begin{figure}[!htbp]
-  \centering
-  \includegraphics[width=1\textwidth]{outputs/actuator.png}
-  \caption{Gain-scheduled PD with restricted travel. The command reaches $51.02^\circ$ in magnitude while the actual deflection stays within $1.5^\circ$.}
-  \label{fig:actuator}
-\end{figure}
-\begin{figure}[!htbp]
-  \centering
-  \includegraphics[width=1\textwidth]{outputs/limited.png}
-  \caption{Tracking error with a $\pm1.5^\circ$ travel limit. The two traces overlap through the first peak and much of the subsequent recovery.}
-  \label{fig:limited}
-\end{figure}
-\subsection{Available pitch acceleration}
-At ignition thrust, full deflection provides at most $0.540\sin(1.5^\circ)\simeq0.0141$~rad/s$^2$ of pitch acceleration. While both commands saturate in the same direction from the same initial state, the gimbal follows the same path under either controller. Both runs reach a peak absolute error of $2.935^\circ$ at 2.43~s.
+\section{Results}
+\subsection{Nominal pitch tracking}
+\plot{state}{Reference and simulated pitch over the full 33.28~s burn.}
+\plot{nominal}{Nominal pitch error. Negative values indicate excess eastward tilt.}
+At ignition the commanded rate is $-2.38\degc$/s while the vehicle starts at rest. Initial control authority is only $0.540~\mathrm{s}^{-2}$. Both commands exceed the travel limit, so the same rate-limited servo response drives both vehicles to a peak error of $1.156\degc$ at 0.84~s.
 
-The fixed-gain controller commands at least the maximum deflection for 10.55~s and the scheduled controller for 11.05~s, roughly one third of the burn in each case. The corresponding RMS errors are $0.9823^\circ$ and $0.9868^\circ$. A follow-up test could examine whether matching the pitch rate to the reference before ignition reduces the initial error.
+LQR reduces RMS from $0.1977\degc$ to $0.1960\degc$ (0.84\%). Command saturation increases by one sample, from 0.97 to 0.98~s. Final absolute errors are $0.0187\degc$ for PD and $0.0176\degc$ for LQR.
+\subsection{Restricted gimbal travel}
+Reducing travel from $\pm6\degc$ to $\pm1.5\degc$ isolates the effect of reduced actuator authority. Inertia, servo time constant and the $20\degc$/s speed limit remain unchanged.
+\plot{actuator}{LQR request and realized gimbal angle under the $\pm1.5\degc$ limit.}
 \clearpage
-\section{Sensitivity to Inertia Uncertainty}
-The third test restores the $\pm6^\circ$ limit and increases actual inertia by 30\%. Both controllers retain the nominal inertia model. At a given deflection, the vehicle now produces about 77\% of the nominal angular acceleration.
-\begin{figure}[!htbp]
-  \centering
-  \includegraphics[width=1\textwidth]{outputs/uncertain.png}
-  \caption{Tracking error for $\rho=1.3$. Both controllers exhibit a larger peak error than in the nominal case.}
-  \label{fig:uncertain}
-\end{figure}
-\begin{table}[!htbp]
-\centering
-\caption{Full-burn tracking error, actual gimbal deflection and command saturation.}
-\label{tab:results}
-{\small
+\plot{limited}{Pitch error with restricted travel. The responses diverge during recovery.}
+\noindent\textbf{Recovery after saturation.}
+At ignition the maximum pitch acceleration is $0.540\sin(1.5\degc)=0.0141~\mathrm{rad/s^2}$. Both responses reach $2.935\degc$ absolute error at 2.43~s. LQR reduces RMS by 5.50\% and shortens total command saturation from 10.55 to 9.56~s, a 9.38\% reduction.
+\subsection{Increased moment of inertia}
+Restoring $\pm6\degc$ travel and increasing only the actual inertia by 30\% reduces pitch acceleration at a given deflection to $1/1.3=76.9\%$ of nominal. Neither controller receives the changed inertia.
+\plot{uncertain}{Pitch error with 30\% higher inertia. Both controllers reach a peak magnitude of $1.383\degc$ at 1.03 s.}
+\noindent\begin{minipage}{\linewidth}\captionof{table}{Full-burn comparison. Travel is the largest absolute realized gimbal angle.}
+{\small\renewcommand{\arraystretch}{1.08}
 \begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}llrrrrr@{}}
 \toprule
-Case & PD gains & RMS ($^\circ$) & Max $|e|$ ($^\circ$) & Max $|\delta|$ ($^\circ$) & Sat. (s) & Sat. (\%)\\
+Case & Controller & RMS [$^\circ$] & Peak $|e|$ [$^\circ$] & Travel [$^\circ$] & Sat. [s] & Sat. [\%]\\
 \midrule
-Nominal & Fixed & 0.1977 & 1.156 & 6.000 & 0.97 & 2.91\\
- & Scheduled & 0.1924 & 1.156 & 6.000 & 1.90 & 5.71\\
-Limited & Fixed & 0.9823 & 2.935 & 1.500 & 10.55 & 31.70\\
- & Scheduled & 0.9868 & 2.935 & 1.500 & 11.05 & 33.20\\
-$\rho=1.3$ & Fixed & 0.2631 & 1.383 & 6.000 & 1.31 & 3.94\\
- & Scheduled & 0.2586 & 1.383 & 6.000 & 2.53 & 7.60\\
+\tablebody
 \bottomrule
-\end{tabular*}}
-\end{table}
-\par Table~\ref{tab:results} reports RMS error from trapezoidal integration of $e^2$ over 33.28~s, followed by division by the duration and a square root. Saturation time counts intervals with $|\delta_c|\geq\delta_{\max}$. Halving the time step changed RMS error by less than 1\% in all six runs.
+\end{tabular*}\par}\end{minipage}\par
+\subsection{Sensitivity to the selected gains}
+For a separate check, we varied one parameter at a time in all three cases. Replacing $b_*$ by the time average $0.8516~\mathrm{s}^{-2}$ lowered nominal PD RMS from $0.1977\degc$ to $0.1915\degc$ but raised peak demand from $11.07\degc$ to $17.33\degc$. LQR RMS changed from $0.1960\degc$ to $0.1956\degc$ and its request rose from $15.53\degc$ to $17.53\degc$. The common maximum thus limits command demand at a small cost in nominal accuracy.
+\clearpage
+\section{Discussion}
+\subsection{PD response speed and damping}
+The baseline targets $\omega_n=3$~rad/s, well below the servo pole magnitude $1/\tau=20$~rad/s. With damping ratio $\zeta=0.8$, the ideal design-point poles are $-2.4\pm1.8i$~s$^{-1}$. The corresponding second-order unit-step overshoot is about 1.5\% and the approximate 2\% settling time is $4/(\zeta\omega_n)=1.67$~s. These values describe the design target. The actual reference varies and the gimbal saturates.
 
-\subsection{Conclusions and limitations}
-With 30\% higher inertia, the scheduled controller's RMS error rises by 34.4\%, from $0.1924^\circ$ to $0.2586^\circ$. It remains 1.7\% below the fixed-gain result. Scheduling yields lower RMS error in the nominal and higher-inertia tests. Fixed gains give shorter saturation times in all three tests.
+Increasing $\omega_n$ from 2 through 3 to 4~rad/s reduced nominal RMS from $0.2334\degc$ through $0.1977\degc$ to $0.1948\degc$. Nominal saturation rose from 0.38 to 0.97 to 1.61~s. Under restricted travel, RMS instead rose from $0.8706\degc$ to $0.9823\degc$ to $1.1096\degc$. The middle setting trades nominal response against saturation.
 
-Both controllers reach the same peak error in each test because gimbal travel and rate govern the initial response. This single-axis study assumes exact attitude and rate measurements. It does not assess how navigation errors affect touchdown position.
-\subsection{Reused components and reproducibility}
-Team 3's mass-property routines and Project 3's ZEM/ZEV code (commit \texttt{9abc4a6}) generated the inputs. Project 4 adapts the servo to one axis and implements the reference conversion, both controllers, the closed-loop simulation and the performance metrics. Run \mbox{\texttt{python -m src.experiment}} from the repository root to reproduce all three tests.
+At 3~rad/s, changing only $\zeta$ from 0.8 to 1.0 raised nominal peak demand from $11.07\degc$ to $12.76\degc$ but lowered restricted RMS to $0.9060\degc$, below the selected LQR's $0.9283\degc$. Thus 0.8 is a moderately damped baseline, not an optimum.
+
+\subsection{LQR weights and actuator demand}
+Raising $Q_{11}$ from 50 to 100 to 200 reduced nominal RMS from $0.2029\degc$ to $0.1960\degc$ to $0.1925\degc$, while restricted RMS rose from $0.8650\degc$ to $0.9283\degc$ to $1.0123\degc$. At $Q_{11}=100$, raising $Q_{22}$ from 8 to 32 reduced restricted RMS from $0.9755\degc$ to $0.8753\degc$ but raised nominal peak demand from $14.22\degc$ to $17.88\degc$. The selected weights lie between those alternatives.
+
+With $Q$ fixed, increasing $R$ from 0.5 to 2 reduced the nominal peak request from $20.76\degc$ to $11.76\degc$ and increased nominal RMS from $0.1927\degc$ to $0.2017\degc$. A quadratic input cost cannot enforce hard limits. With restricted travel the selected LQR requested up to $29.62\degc$ versus $20.76\degc$ for PD, yet integrated squared actual deflection fell from 25.06 to 22.26~deg$^2$\,s.
+
+\subsection{Uncertainty and implementation limits}
+Increasing inertia raised RMS by 32.2\% for LQR and 33.1\% for PD. One perturbation cannot establish robustness over the flight envelope. LQR adds a gimbal measurement to PD's feedback signals but needs only a fixed dot product online. These tests assume exact measurements and do not establish onboard timing or touchdown accuracy.
+\section{Conclusion}
+For this RLV landing burn, fixed-gain LQR was appropriate for reducing full-burn pitch RMS relative to the specified PD baseline while keeping online computation simple. Both controllers reached identical early peaks because the gimbal saturated. The recovery advantage depends on tuning, as the alternate PD damping ratio demonstrates.
+\clearpage
+\thispagestyle{empty}
+\bibliographystyle{plain}
+\bibliography{reports/references}
 \end{document}
