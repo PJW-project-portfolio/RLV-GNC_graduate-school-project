@@ -46,6 +46,7 @@ class Run:
     actual: np.ndarray
     case: Case
     controller: str
+    aero_moments: np.ndarray | None = None
 
     @property
     def error(self):
@@ -61,7 +62,7 @@ class Run:
                     sat_s=seconds, sat_fraction=seconds / self.t[-1])
 
 
-def simulate(case, controller, dt=0.01, guidance=None, *, control_dt=None):
+def simulate(case, controller, dt=0.01, guidance=None, *, control_dt=None, aero=None):
     duration = DURATION if guidance is None else guidance.duration
     ref = reference if guidance is None else guidance.reference
     gain = authority if guidance is None else guidance.authority
@@ -90,6 +91,12 @@ def simulate(case, controller, dt=0.01, guidance=None, *, control_dt=None):
     design = gain(t[:-1]) if controller == "Scheduled PD" else np.full(n, fixed)
     # Freeze thrust at each interval midpoint. Inertia error affects only the plant.
     plant = gain(t[:-1] + dt / 2) / case.inertia_ratio
+    loads = None
+    if aero is not None:
+        if guidance is None or not np.array_equal(guidance.time, aero.time):
+            raise ValueError("Aerodynamics requires the matching recorded guidance")
+        air = aero.sample(t[:-1] + dt/2)
+        loads = np.empty((n, 4))
     for k in range(n):
         e, de = theta[k] - target[k], rate[k] - target_rate[k]
         if k % stride:
@@ -105,6 +112,13 @@ def simulate(case, controller, dt=0.01, guidance=None, *, control_dt=None):
             mid = advance(actual[k], command[k], case.limit, dt/2)
             actual[k+1] = advance(mid, command[k], case.limit, dt/2)
         acc = plant[k] * sin(mid)
+        if aero is not None:
+            # Predict the state at the same midpoint used by TVC.
+            inertia = air[k, -1] * case.inertia_ratio
+            initial = aero.moments(air[k], theta[k], rate[k]).sum() / inertia
+            loads[k] = aero.moments(air[k], theta[k] + dt/2*rate[k],
+                                    rate[k] + dt/2*(acc + initial))
+            acc += loads[k].sum() / inertia
         theta[k+1] = theta[k] + dt * rate[k] + 0.5 * dt**2 * acc
         rate[k+1] = rate[k] + dt * acc
-    return Run(t, target, theta, rate, command, actual, case, controller)
+    return Run(t, target, theta, rate, command, actual, case, controller, loads)

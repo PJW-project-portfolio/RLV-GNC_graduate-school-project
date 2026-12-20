@@ -6,6 +6,8 @@
 \usepackage{booktabs}
 \usepackage{array}
 \usepackage{siunitx}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta}
 \usepackage{hyperref}
 
 \graphicspath{{outputs/paper/}}
@@ -64,16 +66,17 @@ Let $\operatorname{sat}_a$ clip its argument to $[-a,a]$. The Team 3 servo~\cite
 \left(\frac{\operatorname{sat}_{\delta_{\max}}(u)-\delta}{\tau}\right),
 \qquad \tau=0.05~\mathrm{s},\quad \delta_{\max}=6\degc\ \text{nominally}.
 \end{equation}
+\par\medskip\noindent\input{reports/loop.tex}
+\clearpage
 \subsection{Fixed-gain PD baseline}
-PD supplies restoring torque and rate damping with two fixed gains. Following the rigid-body gain matching of Orr and Russell~\cite{orr}, we omit aerodynamic moments and assume ideal actuation for design. With $e=\theta_r-\theta$, matching $s^2+2\zeta\omega_n s+\omega_n^2$ gives
+Orr and Russell~\cite{orr} include the aerodynamic stiffness term $N_\alpha X_{cp}$ in the proportional gain for ascent (their Eq.~7). For this landing baseline, we set that term to zero and assume ideal actuation for pole matching. The simulation also omits aerodynamic moments but retains servo lag and limits. With $e=\theta_r-\theta$, matching $s^2+2\zeta\omega_n s+\omega_n^2$ gives
 \begin{equation}
 u=K_pe+K_d\dot e,\qquad K_p=\frac{\omega_n^2}{b_*}=6.75,\qquad
 K_d=\frac{2\zeta\omega_n}{b_*}=3.60~\mathrm{s}.
 \end{equation}
-Both designs use the same reference point $b_*=\max_t b(t)=1.3333~\mathrm{s}^{-2}$. This gives the smallest PD gains among the observed design points for the specified poles. In the ideal frozen model, both $\omega_n$ and $\zeta$ scale by $\sqrt{b(t)/b_*}$ at nominal inertia. At ignition they fall from 3~rad/s and 0.8 to 1.91~rad/s and 0.51. The simulated servo retains its lag and limits.
-\clearpage
+Both designs use the same reference point $b_*=\max_t b(t)=1.3333~\mathrm{s}^{-2}$. This gives the smallest PD gains among the observed design points for the specified poles. In the ideal frozen model, both $\omega_n$ and $\zeta$ scale by $\sqrt{b(t)/b_*}$ at nominal inertia. At ignition they fall from 3~rad/s and 0.8 to 1.91~rad/s and 0.51.
 \subsection{Linear quadratic regulator design}
-The LQR penalizes pitch error, rate error and command size separately. Gimbal feedback accounts for servo lag. A constant gain computed offline requires one dot product per update. For locally constant reference rate and small angles in radians,
+LQR weights tracking errors and command size while accounting for servo lag. For locally constant reference rate and small angles in radians,
 \begin{equation}
 x=[\theta-\theta_r,\ q-q_r,\ \delta]^T,\quad
 \dot x=\begin{bmatrix}0&1&0\\0&0&b_*\\0&0&-1/\tau\end{bmatrix}x
@@ -81,35 +84,34 @@ x=[\theta-\theta_r,\ q-q_r,\ \delta]^T,\quad
 \end{equation}
 For a held command over $h=0.01$~s, let $a=\exp[-h/(2\tau)]$. The midpoint gimbal angle is $\delta_m=a\delta_k+(1-a)u_k$. The discrete model advances the first two states using constant acceleration $b_*\delta_m$ and sets $\delta_{k+1}=a^2\delta_k+(1-a^2)u_k$.
 
-Writing this update as $x_{k+1}=Ax_k+Bu_k$, the controller minimizes the infinite-horizon cost below for the linear model without saturation. The discrete Riccati iteration starts from $P_0=Q$ and updates the gain and cost matrix offline:
+For $x_{k+1}=Ax_k+Bu_k$, the offline Riccati iteration starts at $P_0=Q$ and stops when the largest absolute entry of $P_{j+1}-P_j$ falls below $10^{-11}$.
 \begin{equation}
 \begin{aligned}
  K_j&=(R+B^TP_jB)^{-1}B^TP_jA,\\
  P_{j+1}&=Q+A^TP_j(A-BK_j).
 \end{aligned}
 \end{equation}
-Iteration stops when the largest absolute entry of $P_{j+1}-P_j$ falls below $10^{-11}$. The chosen weights and resulting fixed gain are
-\begin{equation}
-J=\sum_{k=0}^{\infty}(x_k^TQx_k+Ru_k^2),\qquad
-Q=\operatorname{diag}(100,16,0),\quad R=1,
-\end{equation}
-\begin{equation}
-u_k=-Kx_k,\qquad K=[9.6637,\ 5.8566,\ 0.3355].
-\end{equation}
+\begin{align}
+J&=\sum_{k=0}^{\infty}(x_k^TQx_k+Ru_k^2),\qquad Q=\operatorname{diag}(100,16,0),\quad R=1,\\
+u_k&=-Kx_k,\qquad K=[9.6637,\ 5.8566,\ 0.3355].
+\end{align}
 \subsection{Selection of state and input weights}
-Tariq et al.~\cite{tariq} use inverse-square state and input scales. The same interpretation clarifies our fixed weights. Taking $6\degc$ as one command scale, $0.6\degc$ of pitch error or $1.5\degc$/s of rate error carries the same stage cost. These equivalent scales describe the chosen ratios, not certified error limits. Scaling the entire cost leaves $K$ unchanged, so $R=1$ sets the normalization. With $Q_{33}=0$, the servo state affects prediction and feedback without an additional deflection penalty.
+Under inverse-square scaling~\cite{tariq}, $0.6\degc$ pitch error, $1.5\degc$/s rate error and a $6\degc$ command carry equal cost. These scales express design preferences. We normalize $R=1$ since uniform cost scaling leaves $K$ unchanged. With $Q_{33}=0$, gimbal position enters feedback without a separate penalty.
 \subsection{Simulation protocol and evaluation metrics}
 At 100~Hz, the simulator integrates both phases of the servo response and uses midpoint values of $b$ and $\delta$ to update pitch and rate. Starting from $\rho=1$ and $\pm6\degc$ travel, separate tests reduce travel to $\pm1.5\degc$ or raise $\rho$ to 1.3 without retuning.
 \par RMS is $\sqrt{t_f^{-1}\int_0^{t_f} e^2\,dt}$ by trapezoidal integration. Saturation time sums the durations of intervals with $|u|\geq\delta_{\max}$, and its percentage uses the full burn duration $t_f=33.28$~s.\par
-\subsection{Implementation and numerical verification}
-The simulator reads thrust and mass histories from Project 3~\cite{p3code}. It evaluates the Project 2 moment arm and inertia at the recorded masses~\cite{p2code}. Project 4 implements the pitch reference conversion, the single-axis servo, both feedback laws and the performance metrics. Run \texttt{python -m src.paper} to regenerate the figures, comparison table and weight study.
-
-To isolate integration error, the control period was held at 0.01~s while the integration step was halved to 0.005~s. The largest relative RMS change across the six runs was 0.0093\%, for fixed PD with limited travel.
 \clearpage
+\subsection{Implementation and numerical verification}
+Project 4 converts Project 3 thrust histories~\cite{p3code} into references, adapts the Project 2 servo and mass properties~\cite{p2code}, and implements both controllers and the simulation. Run \texttt{python -m src.paper} for the plots, metrics and weight study. With 100~Hz control, halving the integration step to 0.005~s changed RMS by at most 0.0093\% (limited PD).
 \section{Results}
 \subsection{Nominal pitch tracking}
-\plot{state}{Reference and simulated pitch over the full 33.28~s burn.}
-\plot{nominal}{Nominal pitch error. Negative values indicate excess eastward tilt.}
+\par\smallskip\noindent\begin{minipage}{\linewidth}
+\centering
+\includegraphics[width=.73\linewidth]{state.pdf}\\
+\includegraphics[width=.73\linewidth]{nominal.pdf}
+\setlength{\abovecaptionskip}{-2pt}
+\captionof{figure}{Pitch over the full burn (top) and nominal error during the first 6~s (bottom). Negative error indicates excess eastward tilt.}
+\end{minipage}\par\addvspace{16pt}
 At ignition the commanded rate is $-2.38\degc$/s while the vehicle starts at rest. Initial control authority is only $0.540~\mathrm{s}^{-2}$. Both commands exceed the travel limit, so the same rate-limited servo response drives both vehicles to a peak error of $1.156\degc$ at 0.84~s.
 
 LQR reduces RMS from $0.1977\degc$ to $0.1960\degc$ (0.84\%). Command saturation increases by one sample, from 0.97 to 0.98~s. Final absolute errors are $0.0187\degc$ for PD and $0.0176\degc$ for LQR.

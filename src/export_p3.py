@@ -17,6 +17,8 @@ def export(root):
     t, r, v, mass, thrust = model.fly(command, model.CA_S, history=True)
     print("Terminal residuals (m, m/s):", np.linalg.norm(r[-1]-model.R_F),
           np.linalg.norm(v[-1]-model.V_F))
+    np.savetxt("data/trajectory.csv", np.column_stack((t, r, v)), delimiter=",",
+               header="time_s,east_m,north_m,up_m,ve_mps,vn_mps,vu_mps", comments="", fmt="%.10f")
     np.savetxt("data/zem_zev.csv", np.column_stack((t, thrust, mass)), delimiter=",",
                header="time_s,east_N,north_N,up_N,mass_kg", comments="", fmt="%.10f")
 

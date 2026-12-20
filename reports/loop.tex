@@ -1,0 +1,54 @@
+\begin{minipage}{\linewidth}
+\centering
+\begin{tikzpicture}[x=.97cm,y=.90cm,>=Latex,font=\small,
+  block/.style={draw,minimum height=.67cm,minimum width=.86cm,inner sep=3pt,fill=blue!3},
+  sum/.style={draw,circle,minimum size=.50cm,inner sep=0pt},
+  wire/.style={->,semithick},fb/.style={wire,teal!65!black},
+  sign/.style={inner sep=0pt,font=\small}]
+% Positive tracking errors, equivalent to negating the first two LQR states.
+\node[sum] (e) at (1,1.04) {$\Sigma$};
+\node[sum] (de) at (1,-.48) {$\Sigma$};
+\node[block] (kp) at (2.65,1.04) {$K_p$};
+\node[block] (kd) at (2.65,-.48) {$K_d$};
+\node[sum] (u) at (4.05,-.48) {$\Sigma$};
+\draw[wire] (-.03,1.04) node[left] {$\theta_r$} -- (e);
+\draw[wire] (-.03,-.48) node[left] {$q_r$} -- (de);
+\draw[wire] (e) -- node[above] {$e$} (kp);
+\draw[wire] (de) -- node[above] {$\dot e$} (kd);
+\draw[wire] (kp) -| (u);
+\draw[wire] (kd) -- (u);
+% Servo lag with command and rate limits.
+\node[block] (travel) at (5.62,-.48) {$\mathrm{sat}_{\delta_{\max}}$};
+\node[sum] (s) at (7,-.48) {$\Sigma$};
+\node[block] (lag) at (8.05,-.48) {$1/\tau$};
+\node[block] (limit) at (9.42,-.48) {$\mathrm{sat}_{\dot\delta_{\max}}$};
+\node[block] (servo) at (10.98,-.48) {$1/s$};
+\draw[wire] (u) -- node[above,pos=.58] {$u$} (travel);
+\draw[wire] (travel) -- (s);
+\draw[wire] (s) -- (lag);
+\draw[wire] (lag) -- (limit);
+\draw[wire] (limit) -- node[above,pos=.36] {$\dot\delta$} (servo);
+\node[block,align=center] (pitch) at (13.06,-.48) {$\dfrac{b(t)}{\rho}\sin\delta$};
+\draw[wire] (servo) -- node[above,pos=.29] {$\delta$} (pitch);
+\draw[fb] (11.96,-.48) -- (11.96,.86) -| node[pos=.25,above] {Servo feedback $\delta$} (s);
+\node[block] (kg) at (7,-1.49) {$K_\delta$};
+\draw[fb,dashed] (11.96,-.48) |- node[pos=.74,below] {LQR only} (kg);
+\draw[fb,dashed] (kg) -| (u);
+\node[block] (rate) at (13.06,.97) {$1/s$};
+\node[block] (angle) at (14.98,.97) {$1/s$};
+\draw[wire] (pitch) -- node[right] {$\dot q$} (rate);
+\draw[wire] (rate) -- node[above,pos=.71] {$q$} (angle);
+\draw[fb] (angle.east) -- ++(.21,0) -- ++(0,1.06) -- (1,2.03) -- (e);
+\node[above,teal!65!black] at (7.9,2.03) {Pitch $\theta$};
+\draw[fb] (13.99,.97) -- (13.99,-2.28) -| node[pos=.25,below] {Pitch rate $q$} (de);
+\foreach \x/\y in {11.96/-.48,13.99/.97} \fill (\x,\y) circle (1.6pt);
+\foreach \a in {e,de,u,s} \node[sign] at ([xshift=-11pt,yshift=6pt]\a.center) {$+$};
+\node[sign] at (1.26,1.46) {$-$};
+\node[sign] at (1.26,-.91) {$-$};
+\node[sign] at (4.32,-.05) {$+$};
+\node[sign] at (4.32,-.91) {$-$};
+\node[sign] at (7.26,-.05) {$-$};
+\end{tikzpicture}
+\setlength{\abovecaptionskip}{3pt}
+\captionof{figure}{Pitch feedback at 100 Hz. Both controllers use $u=K_p e+K_d\dot e-K_\delta\delta$ with $e=\theta_r-\theta$ and $\dot e=q_r-q$. The dashed path has $K_\delta=0$ for PD and $0.3355$ for LQR.}
+\end{minipage}

@@ -7,7 +7,7 @@
 | 3~5쪽 착륙 연소, 제어기, 기준 궤적 | src/model.py의 simulate와 src/servo.py의 advance가 Team 3의 기체 특성과 짐벌 응답을 적용한다. src/guidance.py에서 변환한 Project 3 각도와 각속도를 고정형 PD와 LQR에 동일하게 전달한다. |
 | 6쪽 세 실험 | CASES에서 정상 조건 대비 짐벌 한도와 관성비를 각각 독립적으로 변경한다. |
 | 7~8쪽 지표 | Run.metrics에서 시간 적분 RMS, 최대 절대 오차, 최대 실제 입력, 포화 시간과 비율을 계산한다. |
-| 8쪽 그림 1~5 | src/paper.py가 순서대로 보고서에 쓰이는 state, nominal, actuator, limited, uncertain PDF를 만든다. |
+| 8쪽 그림 1~5 | 기존 보고서의 그림 1은 reports/loop.tex의 제어 도식이다. src/paper.py가 생성하는 state와 nominal을 그림 2로 묶고 actuator, limited, uncertain을 그림 3~5에 배치한다. |
 | 9~10쪽 기술 논의와 제출물 | reports/report.pdf와 TeX 원본, reports/metrics.csv, src 및 requirements.txt |
 | 검증 | tests/test_model.py에서 기준 경계값, 입력 제한, 지표, 간격 수렴성, 정상 조건 비교를 확인한다. |
 

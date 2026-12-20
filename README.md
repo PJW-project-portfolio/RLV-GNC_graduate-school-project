@@ -74,3 +74,20 @@ Project 4 지시서 4쪽은 MPC와 기존 솔버 사용을 허용한다. 내부 
 적분 간격 검증에서는 각속도 제한 MPC의 제어 주기를 0.01초로 고정하고 적분 간격만 절반으로 줄인다. 정상 조건에서 제어 주기까지 절반으로 줄이면 평균 가용 속도가 달라져 RMS가 약 1.78% 변한다. 별도 다항식 회귀 예제는 서보가 없는 이상적 모델이므로 두 MPC 모두 각도 제약만 적용한다.
 
 [구현과 과제 요구사항](docs/structure.md) · [선행 자료 선택 기록](docs/source-selection.md)
+
+## 공력 모멘트 전후 비교
+
+[별도 영문 보고서](reports/aero/report_aero.pdf) · [공력 반영판 재현 방법](reports/aero/README.md)
+
+`python -m src.compare_aero`는 본 보고서의 Fixed PD와 LQR 이득을 그대로 두고 정상, 짐벌 제한, 관성 증가 조건별로 공력 모멘트를 켜고 끈다. [결과표](reports/aero_comparison.csv)와 [정상 조건 그림](reports/aero_pitch.png)을 확인할 수 있다. outputs/aero/에는 중간 시점별 모멘트 성분과 TVC 모멘트도 생성된다. 기존 보고서와 기본 simulate 호출은 무공력 모멘트 기준을 유지한다. 공력 실험에서는 `simulate(case, method, guidance=g, aero=PitchAero(g))`를 사용한다.
+
+Project 3의 항력 포함 ENU 위치·속도 이력을 재생한다. Project 2의 무풍 대기에서 ENU 고도를 기하 고도로 사용하고, 기체 x축은 수직에서 동쪽으로 회전하며 y축은 북쪽이다. 북향 속도도 동압과 횡류에 포함한다. Project 2 landing_burn 모드의 동체 수직력(포텐셜·횡류), 중립 전개 그리드핀의 수직력과 항력, 피치 감쇠가 만드는 무게중심 기준 y축 모멘트를 합산한다. 동체 축방향 항력의 피치 모멘트는 0이다. 각 적분 구간 중점에서 실제 피치와 각속도를 예측하여 모멘트를 계산하며 관성 오차는 TVC와 공력 양쪽에 동일하게 적용한다. 병진 궤적과 유도는 갱신하지 않는다.
+
+점화 시 기체는 동쪽으로 24.40° 기울어져 있지만 속도 반대 방향의 동쪽 기울기는 3.93°다. 이 차이와 30.59 kPa의 동압에서 초기 공력 모멘트는 −8.13 MN·m, ±6° TVC의 가용 한도는 ±0.366 MN·m다. 정상 RMS는 두 제어기 모두 약 6.80°다. 이 수치는 주어진 궤적과 단일축 자세 가정에서의 결과이며 실제 착륙 오차로 해석할 수 없다.
+
+저장된 자료만으로 비교할 수 있다. 입력을 갱신할 때는 위의 export_p3와 export_p2를 실행한 뒤 아래 명령을 실행한다. Project 2의 원본 aerodynamics.py, environment.py 및 vehicle.py를 사용하며 원본 3차원 모멘트와 1,890개 조건을 대조한다.
+
+```sh
+python -B -m src.export_aero "../../Project 3/P2_Team3Code.zip"
+python -m src.compare_aero
+```

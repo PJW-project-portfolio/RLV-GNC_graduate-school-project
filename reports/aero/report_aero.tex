@@ -1,0 +1,149 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[margin=2.5cm]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{siunitx}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta}
+\usepackage{hyperref}
+
+\graphicspath{{figures/}}
+\setlength{\emergencystretch}{3em}   % long code names: stretch the line instead of overfull boxes
+
+\title{Project 4: Development of Control Algorithms\\
+  \large Aerodynamic Moments in Landing-Burn Pitch Control\\[3pt]
+  \normalsize Guidance, Navigation, and Control System for Reusable Launch Vehicles (M2795.007800)}
+\author{Jiwon Park}
+\date{December 16, 2026}
+
+\usepackage{capt-of}
+\newcommand{\degc}{^{\circ}}
+\newcommand{\plot}[2]{%
+  \par\addvspace{6pt}\noindent
+  \begin{minipage}{\linewidth}
+    \centering
+    \setlength{\abovecaptionskip}{-2pt}%
+    \includegraphics[width=.95\linewidth]{#1.pdf}%
+    \captionof{figure}{#2}%
+  \end{minipage}\par\addvspace{16pt}%
+}
+\makeatletter\newcommand{\tablebody}{\@@input table.tex }\makeatother
+\begin{document}
+
+\pagenumbering{roman}
+\maketitle
+\thispagestyle{empty}
+\begin{abstract}
+We compare fixed-gain proportional--derivative (PD) control and a linear quadratic regulator (LQR) during a 33.28~s booster landing burn. Switching on body, fin and damping moments raises nominal root-mean-square pitch error from about $0.20\degc$ to $6.80\degc$ for both controllers. The initial aerodynamic moment is 22.2 times the maximum thrust-vectoring moment. Saturation largely masks the differences between feedback laws. These results apply to a recorded descent trajectory with neutral grid fins.
+\end{abstract}
+\setcounter{tocdepth}{2}   % include subsections
+\tableofcontents
+\clearpage
+\pagenumbering{arabic}
+
+\section{Introduction}
+A reusable booster must track a changing pitch reference as thrust, inertia and gimbal authority vary. Canham et al.~\cite{canham} tuned proportional--derivative (PD) gains by flight phase for first-stage recovery. Zhang et al.~\cite{zhang} used phase-specific PD gains as an attitude-control benchmark for a vertical-landing launcher. Tariq et al.~\cite{tariq} scheduled linear quadratic regulator (LQR) gains for the landing burn.
+
+Fixed PD gives a reproducible baseline. We select LQR to balance pitch and rate errors against command size while accounting for servo lag. We hold the gains fixed and ask whether the improvement in root-mean-square (RMS) tracking error persists when aerodynamic moments compete with thrust vector control (TVC).
+\section{Methods}
+\subsection{Guidance reference and initial conditions}
+The Project 3 zero-effort miss and zero-effort velocity (ZEM/ZEV) guidance law~\cite{p3code} produced a three-axis thrust history at 0.02~s intervals for 33.28~s. With eastward tilt from vertical positive, the east--up projection defines the reference pitch. All three components contribute to thrust magnitude.
+\begin{equation}
+\theta_r=\operatorname{atan2}(T_E,T_U),\qquad T=\sqrt{T_E^2+T_N^2+T_U^2}.
+\end{equation}
+Linear interpolation supplies the reference angle and each segment's slope supplies the reference rate $q_r$. All runs start at $\theta_r(0)=24.40\degc$ with zero pitch rate and zero gimbal deflection. The recorded reference ends at $-3.83\degc$. Attitude errors do not feed back into the recorded guidance or translation.
+\par\medskip\noindent\input{loop.tex}
+\par\medskip
+Both model settings retain drag in the recorded trajectory. The switch changes only the pitch moment. Exact feedback closes the attitude loop at 100~Hz. The same thrust, altitude, velocity and mass histories drive every run.
+\clearpage
+\subsection{Pitch dynamics and aerodynamic loading}
+Project 2 supplies the moment arm $\ell$, nominal transverse inertia $I_0$ and rate-limited servo~\cite{p2report,p2code}. With inertia ratio $\rho_I=I/I_0$, actual deflection $\delta$ and symmetric clipping $\operatorname{sat}_a$ at $\pm a$, the plant obeys
+\begin{align}
+ \dot\theta&=q,\qquad \rho_I I_0\dot q=T\ell\sin\delta+s_{\rm a}M_{\rm aero},\\
+ \dot\delta&=\operatorname{sat}_{20\degc/\mathrm{s}}\left(
+ \frac{\operatorname{sat}_{\delta_{\max}}(u)-\delta}{0.05~\mathrm{s}}\right).
+\end{align}
+The body $x$ axis points toward the nose, $y$ points north and $z$ points west at zero pitch. All three velocity components enter airspeed $V$ and dynamic pressure $\bar q=\rho_{\rm air}V^2/2$ in calm air. Project 2 supplies density and sound speed at the recorded altitude. The simulator evaluates flow at the predicted midpoint attitude. With reference area $S$, length $L$ and $C_{mq}=-8$, the pitch moment is
+\begin{equation}
+ M_{\rm aero}=-\sum_{j\in\{\rm potential,crossflow\}}(x_j-x_{\rm CG})F_{z,j}
+ +M_{\rm fins}+\bar q SL^2 C_{mq}\frac{q}{2V}.
+\end{equation}
+Body forces act at the leading end and midlength. Four deployed grid fins at zero deflection contribute normal force and drag moments. Axial body drag acts along the centerline.
+\subsection{Fixed-gain PD baseline}
+Orr and Russell~\cite{orr} include the aerodynamic stiffness term $N_\alpha X_{cp}$ in the proportional gain for ascent (their Eq.~7). We set that term to zero and assume ideal actuation for PD design. We then switch aerodynamic moments on and off in the nonlinear plant without retuning. With $e=\theta_r-\theta$, matching $s^2+2\zeta\omega_n s+\omega_n^2$ gives
+\begin{equation}
+u=K_pe+K_d\dot e,\qquad K_p=\frac{\omega_n^2}{b_*}=6.75,\qquad
+K_d=\frac{2\zeta\omega_n}{b_*}=3.60~\mathrm{s}.
+\end{equation}
+Both designs use $b_*=\max(T\ell/I_0)=1.3333$~s$^{-2}$, giving the smallest PD gains among the recorded design points for fixed poles. The design uses $\omega_n=3$~rad/s and $\zeta=0.8$ to balance response speed and command demand. The LQR design also omits aerodynamic moments.
+\subsection{Linear quadratic regulator design}
+The LQR penalizes pitch error, rate error and command size separately. Gimbal feedback accounts for servo lag. A constant gain computed offline requires one dot product per update. For locally constant reference rate and small angles in radians,
+\begin{equation}
+x=[\theta-\theta_r,\ q-q_r,\ \delta]^T,\quad
+\dot x=\begin{bmatrix}0&1&0\\0&0&b_*\\0&0&-1/\tau\end{bmatrix}x
++\begin{bmatrix}0\\0\\1/\tau\end{bmatrix}u.
+\end{equation}
+With a 0.01~s hold, we use midpoint acceleration and the exact linear servo update. Solving the discrete Riccati equation offline gives
+\begin{equation}
+J=\sum_{k=0}^{\infty}(x_k^TQx_k+Ru_k^2),\qquad
+Q=\operatorname{diag}(100,16,0),\quad R=1,
+\end{equation}
+\begin{equation}
+u_k=-Kx_k,\qquad K=[9.6637,\ 5.8566,\ 0.3355].
+\end{equation}
+Using inverse-square scales~\cite{tariq}, $0.6\degc$ pitch error, $1.5\degc$/s rate error and a $6\degc$ command carry equal cost. Raising the pitch weight from 50 to 200 without aerodynamic moments reduced nominal RMS from $0.2029\degc$ to $0.1925\degc$ but raised peak requests from $13.36\degc$ to $18.94\degc$. We retain the intermediate weight of 100.
+\clearpage
+\section{Results}
+\subsection{Nominal pitch tracking}
+The nominal test uses $\rho_I=1$ and $\pm6\degc$ travel. Off and on denote $s_{\rm a}=0$ and 1. The upper panel shows the response to the same reference with aerodynamic moments enabled. The lower panel compares both model settings.
+\plot{nominal}{Pitch and tracking error over the full burn. The loaded PD and LQR responses nearly coincide. Positive error means that pitch is below the reference.}
+With TVC alone, LQR reduces RMS by 0.84\%. With aerodynamic loading, both peak errors exceed $18.7\degc$ at 1.97~s. The final absolute errors fall below $0.018\degc$, so terminal accuracy alone conceals the early excursion.
+\subsection{Commanded and realized deflection}
+\plot{command}{Nominal requests before clipping and actual gimbal angles with aerodynamic loading. The panels use different vertical scales.}
+Peak requests reach $139.25\degc$ for PD and $203.79\degc$ for LQR. These values are raw controller outputs. Both gimbals stay within $\pm6\degc$ and both commands reach or exceed that limit for 16.88~s.
+\clearpage
+\subsection{Restricted travel and inertia uncertainty}
+The second test reduces travel to $\pm1.5\degc$. The third restores $\pm6\degc$ travel and increases actual inertia by 30\% without retuning. The servo rate limit remains $20\degc$/s in all twelve runs.
+\plot{tests}{Pitch error with restricted travel (left) and increased inertia (right). Aerodynamic loading changes the response more than the choice of controller.}
+For $t_f=33.28$~s, RMS is $\sqrt{t_f^{-1}\int_0^{t_f}e^2\,dt}$ by trapezoidal integration. Saturation time counts intervals with $|u|\geq\delta_{\max}$. The fraction divides that time by $t_f$ and excludes rate limiting alone.
+\par\medskip
+\noindent\begin{minipage}{\linewidth}\captionof{table}{Full-burn comparison. Travel is the largest absolute realized gimbal angle.}
+{\small\renewcommand{\arraystretch}{1.08}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lllrrrrr@{}}
+\toprule
+Case & Control & Aero & RMS [$^\circ$] & Peak [$^\circ$] & Travel [$^\circ$] & Sat. [s] & Sat. [\%]\\
+\midrule
+\tablebody
+\bottomrule
+\end{tabular*}\par}\end{minipage}\par
+\par\medskip
+\textbf{Restricted travel.} With TVC alone, LQR reduces RMS by 5.50\% and saves 0.99~s of saturation. With aerodynamic moments, both RMS values reach $7.936\degc$ and the saturation difference falls to 0.03~s. Peak error occurs at 2.04~s.
+
+\textbf{Increased inertia.} With aerodynamics enabled, raising inertia increases RMS by about 2.05\% for both designs. Peak error rises to $19.61\degc$ at 2.21~s. One perturbation cannot establish robustness across the flight envelope.
+
+\textbf{Controller ranking.} With loading enabled, the PD advantage in RMS ranges from $0.000065\degc$ to $0.000167\degc$ before rounding. The sign of the comparison reverses relative to TVC alone, but the gap is too small to justify choosing a controller on tracking error alone. Without loading, even the ranking under restricted travel depends on tuning. Raising only the PD damping ratio from 0.8 to 1.0 lowers its RMS to $0.9060\degc$, below the original LQR result.
+\clearpage
+\section{Discussion}
+\subsection{Why the two controllers respond alike}
+At ignition the recorded altitude is 4,688.9~m and the east, north and up velocities are $(-19.26,-36.39,-280.46)$~m/s. In the pitch plane the opposite velocity direction is $3.93\degc$ east of vertical. The $24.40\degc$ reference therefore differs by $20.47\degc$ from that direction at a dynamic pressure of 30.59~kPa. This planar difference is distinct from the three-dimensional flow angle.
+
+The initial potential, crossflow and fin moments are $+2.688$, $-5.996$ and $-4.819$~MN\,m. Damping starts at zero. Their sum is $-8.127$~MN\,m. Even at full travel the available opposing moment is only
+\begin{equation}
+ M_{\rm TVC,max}=T\ell\sin(6\degc)=0.366~\mathrm{MN\,m}.
+\end{equation}
+\plot{moments}{Nominal PD moments at ignition (left) and over the full burn (right, expanded vertical scale). Shading spans the available TVC moment.}
+The initial load is 22.2 times the travel-limited capacity. The centered servo also needs time to move. When both requests saturate in the same direction, increasing gain cannot increase the available moment.
+\subsection{Model limitations and verification}
+The pitch reference equates projected thrust direction with body tilt. In a coupled simulation, rotation would change the trajectory, incidence and future guidance. Here the path is prescribed, the fins remain neutral, winds and measurement errors are absent, and the aerodynamic coefficients are course estimates. These tests cannot establish actual booster performance or touchdown accuracy.
+
+Project 4 adds the pitch projection and control simulation to Projects 2 and 3. The projected moment agreed with the original three-axis routine~\cite{p2code} within $0.0001$~N\,m in 1,890 checks. Halving the integration step at fixed 100~Hz control changed loaded RMS by less than 0.0006\%. Run \texttt{python -m src.aero\_paper} to reproduce the plots and table.
+\section{Conclusion}
+LQR improved pitch tracking against the specified PD baseline with TVC alone. With aerodynamic moments, the RMS difference stayed below $0.0002\degc$ in all tests. Neither design could balance the initial load. Reference feasibility and active fin control merit evaluation in a coupled model before selecting a flight controller.
+\clearpage
+\thispagestyle{empty}
+\bibliographystyle{plain}
+\bibliography{references}
+\end{document}

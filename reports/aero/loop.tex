@@ -1,0 +1,33 @@
+\begin{minipage}{\linewidth}
+\centering
+\begin{tikzpicture}[x=1cm,y=1cm,>=Latex,font=\small,
+  block/.style={draw=blue!55!black,rounded corners=2pt,fill=blue!4,align=center,minimum height=1.03cm},
+  signal/.style={->,semithick}, fb/.style={signal,teal!75!black},
+  load/.style={signal,orange!65!black}]
+\node[block,minimum width=3cm] (ref) at (1.6,3) {Project 3 replay\\$T,m,h,\mathbf v_{\rm ENU}$};
+\node[block,minimum width=3.3cm] (ctrl) at (1.6,0) {Fixed PD or LQR\\100 Hz};
+\node[block,minimum width=2.5cm] (servo) at (5.3,0) {Gimbal servo\\lag and limits};
+\node[block,minimum width=2.5cm] (tvc) at (8.9,0) {TVC moment\\$T\ell\sin\delta$};
+\node[block,minimum width=3.1cm] (mass) at (5.8,3) {Project 2 model\\$\ell(m),\,I_0(m)$};
+\node[block,draw=orange!65!black,fill=orange!6,minimum width=3.3cm] (aero) at (11,3) {Aerodynamics\\body, fins, damping};
+\node[draw,circle,inner sep=2pt] (sum) at (11,0) {$\Sigma$};
+\node[block,minimum width=2.45cm] (plant) at (13.55,0) {Pitch motion\\$I\dot q=M,\,\dot\theta=q$};
+\draw[signal] (ref) -- node[right] {$\theta_r,q_r$} (ctrl);
+\draw[signal] (ref) -- node[above] {$m$} (mass);
+\draw[signal] (ref.north) -- ++(0,.55) -| node[pos=.30,above] {$h,\mathbf v_{\rm ENU}$} (aero.north);
+\draw[signal] (mass) -- node[above] {$x_{\rm CG}$} (aero);
+\draw[signal] (mass.south) -- (5.8,1.77) -| node[pos=.25,above] {$\ell$} (8.55,.52);
+\draw[signal] (2.7,2.48) -- (2.7,.93) -| node[pos=.16,above] {$T$} (9.3,.52);
+\draw[signal] (ctrl) -- node[above] {$u$} (servo);
+\draw[signal] (servo) -- node[above] {$\delta$} (tvc);
+\draw[signal] (tvc) -- (sum);
+\draw[load] (aero) -- node[right] {$s_{\rm a}M_{\rm aero}$} (sum);
+\draw[signal] (sum) -- node[above] {$M$} (plant);
+\draw[fb,dashed] (7.1,0) -- (7.1,-1.13) -| node[pos=.26,below] {Gimbal feedback (LQR only)} (2.45,-.52);
+\fill (7.1,0) circle (1.5pt);
+\draw[fb] (plant.south) -- (13.55,-2.04) -| node[pos=.23,below] {Measured pitch and rate $(\theta,q)$} (.72,-.52);
+\draw[fb] (plant.north) -- (13.55,3) -- node[pos=.5,above] {$\theta,q$} (aero.east);
+\end{tikzpicture}
+\setlength{\abovecaptionskip}{3pt}
+\captionof{figure}{Pitch control loop. The switch $s_{\rm a}$ enables the aerodynamic moment. Inertia $I=\rho_I I_0(m)$ enters the pitch dynamics. Only the attitude loop closes.}
+\end{minipage}
