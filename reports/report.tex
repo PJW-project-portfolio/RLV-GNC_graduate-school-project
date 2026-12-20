@@ -102,7 +102,7 @@ At 100~Hz, the simulator integrates both phases of the servo response and uses m
 \par RMS is $\sqrt{t_f^{-1}\int_0^{t_f} e^2\,dt}$ by trapezoidal integration. Saturation time sums the durations of intervals with $|u|\geq\delta_{\max}$, and its percentage uses the full burn duration $t_f=33.28$~s.\par
 \clearpage
 \subsection{Implementation and numerical verification}
-Project 4 converts Project 3 thrust histories~\cite{p3code} into references, adapts the Project 2 servo and mass properties~\cite{p2code}, and implements both controllers and the simulation. Run \texttt{python -m src.paper} for the plots, metrics and weight study. With 100~Hz control, halving the integration step to 0.005~s changed RMS by at most 0.0093\% (limited PD).
+Project 4 converts Project 3 thrust histories~\cite{p3code} into references, adapts the Project 2 servo and mass properties~\cite{p2code}, and implements both controllers and the simulation. With 100~Hz control, halving the integration step to 0.005~s changed RMS by at most 0.0093\% (limited PD).
 \section{Results}
 \subsection{Nominal pitch tracking}
 \par\smallskip\noindent\begin{minipage}{\linewidth}
